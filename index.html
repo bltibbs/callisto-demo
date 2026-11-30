@@ -993,15 +993,15 @@ function drawComputer(px,py,sc,ang,time){
 const walk={
   id:'walk',name:'Spacewalk Repair',badge:'Spacewalker',
   goal:T=>REAL?['The navigation computer broke loose from the far solar panel and is drifting away. Jet out and catch it.','Carry it back and hold still by the empty slot while it plugs in.','Float back to the airlock hatch before your jetpack runs out.']
-    :['A computer came loose from a solar panel and is floating in space. Jet out and catch it.','Carry it to the panel and hold still by the empty slot while it plugs in.','Float back to the airlock hatch before your jetpack runs out.'],
+    :['Use your jetpack to reach the sparking solar panel.','Hold still beside it while you repair it.','Float back to the airlock hatch before your jetpack runs out.'],      // training: a simple repair. The real flight is different: catch a loose computer first
   lesson:'Astronauts on a spacewalk drift just like a spaceship. A tiny puff from the jetpack keeps you moving for a long time.',
   keys:[['↑ ↓','Jet up and down'],['← →','Jet left and right']],
-  init(T){const fm=48*T.fuel,cv={cadet:.25,pilot:.45,commander:.7}[T.id]*(REAL?1.3:1),r=!!REAL;
-    return {T,real:r,x:HATCH.x,y:HATCH.y+6,vx:0,vy:0,a:0,fuel:fm,fmax:fm,fuelName:'JETPACK',starT:[.65,.45],fx:{},jet:{},t:0,outT:0,phase:'get',fix:0,note:null,noteT:0,bumps:0,
+  init(T){const fm=(REAL?48:42)*T.fuel,cv={cadet:.25,pilot:.45,commander:.7}[T.id]*(REAL?1.3:1),r=!!REAL;
+    return {T,real:r,x:HATCH.x,y:HATCH.y+6,vx:0,vy:0,a:0,fuel:fm,fmax:fm,fuelName:'JETPACK',starT:[.65,.45],fx:{},jet:{},t:0,outT:0,phase:REAL?'get':'go',fix:0,note:null,noteT:0,bumps:0,
       cx:r?-50:55,cy:r?112:105,cvx:(r?-.7:.7)*cv,cvy:.5*cv,ca:0,cw:.35,
       vmax:2*T.tol,tether:T.id==='commander'?0:270,fuelFrac(){return this.fuel/this.fmax}}},
   step(s,inp,dt){
-    walkSpot(s);const carry=s.phase==='go',A=carry?1.7:2.2;let ax=0,ay=0;s.jet={};s.fx={};s.noteT-=dt;      // the computer is heavy: the same puff pushes you slower
+    walkSpot(s);const carry=s.real&&s.phase==='go',A=carry?1.7:2.2;let ax=0,ay=0;s.jet={};s.fx={};s.noteT-=dt;      // the computer is heavy: the same puff pushes you slower
     if(s.fuel>0){
       if(inp.rot){ax=inp.rot*A;s.fuel-=dt*.5*Math.abs(inp.rot);s.jet[inp.rot>0?'r':'l']=1}
       const v=(inp.thrust?1:0)-(inp.retro?1:0);if(v){ay=v*A;s.fuel-=dt*.5;s.jet[v>0?'u':'d']=1}
@@ -1024,12 +1024,12 @@ const walk={
         else{if(s.noteT<=0){sfx.bonk();s.bumps++;s.note='w_grab_fast';s.noteT=2.5;s.cvx+=(s.vx-s.cvx)*.3;s.cvy+=(s.vy-s.cvy)*.3}}      // bumping it too hard knocks it further away
       }
     }else if(s.phase==='go'){
-      s.cx=s.x+9;s.cy=s.y+1;s.ca*=1-dt*2;
+      if(s.real){s.cx=s.x+9;s.cy=s.y+1;s.ca*=1-dt*2}
       const near=Math.hypot(s.x-PANEL.x,s.y-PANEL.y)<16;
-      if(near&&sp<s.vmax){s.fix+=dt/2.6;if(s.fix>=1){s.phase='back';s.cx=PANEL.x;s.cy=PANEL.y;s.ca=0;sfx.good();boom(PANEL.x,PANEL.y-10,30,[C.chart,C.sky,C.cream],18);s.note='w_fixed';s.noteT=2.5;Voice.add(['w_fixed'])}}
+      if(near&&sp<s.vmax){s.fix+=dt/(s.real?2.6:3.2);if(s.fix>=1){s.phase='back';s.cx=PANEL.x;s.cy=PANEL.y;s.ca=0;sfx.good();boom(PANEL.x,PANEL.y-10,30,[C.chart,C.sky,C.cream],18);s.note='w_fixed';s.noteT=2.5;Voice.add(['w_fixed'])}}
       else s.fix=Math.max(0,s.fix-dt*.15);
     }else if(Math.hypot(s.x-HATCH.x,s.y-HATCH.y-4)<11){
-      if(sp<s.vmax*1.25)return finish(s,true,'Repair complete!',s.real?'The navigation computer is back in place and you are safely back inside.':'The computer is plugged back in, the solar panel is making power, and you are safely back inside.',null,score([[.6,sp/(s.vmax*1.25)],[.12*s.bumps,1]]));
+      if(sp<s.vmax*1.25)return finish(s,true,'Repair complete!',s.real?'The navigation computer is back in place and you are safely back inside.':'The solar panel is making power again and you are safely back inside.',null,score([[.6,sp/(s.vmax*1.25)],[.12*s.bumps,1]]));
       if(s.noteT<=0){s.note='w_hatch_fast';s.noteT=2}
     }
     if(s.fuel<=0){s.outT+=dt;if(s.outT>7)finish(s,false,'Jetpack empty',s.tether?'Mission Control reeled you back in by your tether.':'No gas left to steer with.','t_w_fuel')}
@@ -1058,7 +1058,8 @@ const walk={
       rel=get?Math.hypot(s.vx-s.cvx,s.vy-s.cvy):sp,lim=get?s.vmax*1.3:s.vmax;
     return [{label:get?'TO COMPUTER':s.phase==='go'?'TO PANEL':'TO HATCH',value:Math.round(Math.hypot(s.x-t.x,s.y-t.y))+' m',ok:null},
       {label:(get?'SPEED VS COMPUTER':'DRIFT')+' (safe < '+lim.toFixed(1)+')',value:rel.toFixed(1)+' m/s',ok:rel<=lim},
-      {label:'COMPUTER',value:get?'FLOATING':s.phase==='go'?(s.fix>0?'PLUGGING IN '+Math.round(s.fix*100)+'%':'CARRYING'):'PLUGGED IN',ok:s.phase==='back'?true:null}]},
+      s.real?{label:'COMPUTER',value:get?'FLOATING':s.phase==='go'?(s.fix>0?'PLUGGING IN '+Math.round(s.fix*100)+'%':'CARRYING'):'PLUGGED IN',ok:s.phase==='back'?true:null}
+        :{label:'REPAIR',value:s.phase==='go'?Math.round(s.fix*100)+'%':'DONE',ok:s.phase==='back'?true:null}]},
   draw(s,time){
     walkSpot(s);const fx=s.phase==='get'?(s.cx+(s.real?-50:50))/2:s.real?-50:50,fy=s.phase==='get'?(s.cy+10)/2:10,d=Math.hypot(s.x-fx,s.y-fy);
     cam.z=clamp(Math.min(W,H)/(d*1.7+250),.7,3.2);cam.x=lerp(fx,s.x,.55);cam.y=lerp(fy+4,s.y,.55);
@@ -1077,8 +1078,8 @@ const walk={
     driftLine(s,5);
     if(s.fx.jet){const ux=(s.jet.l?1:0)-(s.jet.r?1:0),uy=(s.jet.u?1:0)-(s.jet.d?1:0);puff(sx(s.x)+ux*6*asc,sy(s.y)+uy*8*asc,ux,uy,s.vx,s.vy,1,2.2*asc,60,'rgba(189,216,238,.8)')}
     drawAstro(sx(s.x),sy(s.y),asc,s.jet,clamp(s.vx*.04,-.5,.5));
-    drawComputer(sx(s.cx),sy(s.cy),asc*1.5,s.ca,time);
-    const tg=s.phase==='get'?[s.cx,s.cy,'LOOSE COMPUTER']:s.phase==='go'?[PANEL.x,PANEL.y,'EMPTY SLOT']:[HATCH.x,HATCH.y,'AIRLOCK'];
+    if(s.real)drawComputer(sx(s.cx),sy(s.cy),asc*1.5,s.ca,time);
+    const tg=s.phase==='get'?[s.cx,s.cy,'LOOSE COMPUTER']:s.phase==='go'?[PANEL.x,PANEL.y,s.real?'EMPTY SLOT':'BROKEN PANEL']:[HATCH.x,HATCH.y,'AIRLOCK'];
     offscreenArrow(tg[0],tg[1],tg[2]);
   }
 };
@@ -2267,7 +2268,7 @@ function specText(fresh){
     let what=mission.name;
     if(mission.id==='launch')what+=' · '+S.rk.name;
     if(mission.id==='home')what+=S.phase==='dock'?' · docking':' · chasing the transfer ship';
-    if(mission.id==='walk')what+=S.phase==='get'?' · catching the loose computer':S.phase==='go'?' · plugging the computer back in':' · returning';
+    if(mission.id==='walk')what+=S.phase==='get'?' · catching the loose computer':S.phase==='go'?(S.real?' · plugging the computer back in':' · repairing'):' · returning';
     if(mission.id==='rover')what+=S.sites.find(q=>q.big).done?' · heading home':' · hunting for ice';
     return [what,(spec.player?spec.player+' ('+tier+')':tier)+' at the controls · '+(S.fuelName?S.fuelName.toLowerCase()+' ':'fuel ')+fuel];
   }
