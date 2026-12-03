@@ -86,8 +86,9 @@ const RoverCockpit = (() => {
   /* how strong the water signal is here, 0 to 100. The big pool is felt from far away; the small one only close by. */
   function radar(s) {
     let best = 0;
-    for (const q of s.sites) { if (q.done && !q.big) continue;
-      const d = Math.hypot(q.x - s.x, q.y - s.y), v = q.big ? .62 / (1 + (d / 450) * (d / 450)) + .38 / (1 + (d / 38) * (d / 38)) : .5 * (.5 / (1 + (d / 190) * (d / 190)) + .5 / (1 + (d / 38) * (d / 38)));
+    for (const q of s.sites) { if (q.done && (!q.big || s.multi)) continue;      // Pilot and Commander need both pools, so a pool that is already in the tank goes quiet
+      const far = q.big || (s.multi && s.sites.some(x => x.done));      // once one pool is in the tank, the other is the only target, so it is felt from far away too
+      const d = Math.hypot(q.x - s.x, q.y - s.y), v = far ? .62 / (1 + (d / 450) * (d / 450)) + .38 / (1 + (d / 38) * (d / 38)) : .5 * (.5 / (1 + (d / 190) * (d / 190)) + .5 / (1 + (d / 38) * (d / 38)));
       if (v > best) best = v; }
     return Math.round(best * 100);
   }

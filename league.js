@@ -85,12 +85,17 @@
     if (!first || !initial || !isClean(first, initial)) return null;
     const id = (first + '|' + initial).toLowerCase();
     let p = db.players[id];
-    if (!p) p = db.players[id] = { id, first, initial, created: now, last: now, wins: {} };
+    if (p && p.archived) {                               // a guest from an earlier stay had this name: keep their records under an archived id, and start this kid fresh
+      const old = id + '#' + (p.stay || p.created);
+      for (const r of db.runs) if (r.player === id) r.player = old;
+      p.id = old; db.players[old] = p; delete db.players[id]; p = null;
+    }
+    if (!p) p = db.players[id] = { id, first, initial, created: now, last: now, wins: {}, stay: db.stay && db.stay.id };
     else p.last = now;
     return pub(p);
   }
   function crew(db) {
-    return Object.values(db.players).sort((a, b) => b.last - a.last).map(pub);
+    return Object.values(db.players).filter(p => !p.archived).sort((a, b) => b.last - a.last).map(pub);      // only this stay's crew
   }
 
   /* one row per kid: only their highest-rank win counts, then their best number at that rank */
@@ -143,6 +148,7 @@
   }
   function newStay(db, now) {
     db.stays.push(db.stay);
+    for (const p of Object.values(db.players)) p.archived = true;      // the next guests start with an empty crew list; all-time records keep these names
     db.stay = { id: 's' + now, started: now };
     return db.stay;
   }

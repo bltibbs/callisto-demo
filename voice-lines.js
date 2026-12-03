@@ -64,7 +64,7 @@
     promo_commander: 'Congratulations, Commander! You have earned the highest rank in the fleet.',
 
     /* ---------- in-flight: launch ---------- */
-    l_hold: 'Hold thrust for liftoff!',
+    l_hold: 'Hold thrust for liftoff! Your goal is to reach orbit.',
     l_up: 'Straight up! Punch through the thick air first.',
     l_srb_lit: 'Solid boosters lit! They burn until they are empty. Hold on!',
     l_srb_nodrop: 'Solid boosters cannot be dropped until they burn out!',
@@ -140,6 +140,10 @@
     r_crevasse: 'Crevasse ahead! Steer away from the dark crack.',
     r_scan: 'Water right under you! Stop and hold still to scan.',
     r_scanning: 'Scanning the ice. Hold still!',
+    r_charge: 'Plugged in at the colony. The battery is recharging. Head back out when it is full.',
+    r_charge_more: 'Plugged in at the colony. Recharging. The colony still needs the second pool, so head back out when the battery is full.',
+    r_half: 'One pool is in the tank. The colony needs both pools. Follow the water radar to the second one.',
+    r_full: 'Tank full! Both pools found. Now find your way back to the colony.',
     r_small: 'Only a little water here. Not enough for the colony. Keep hunting for a stronger signal.',
     r_small_near: 'This is the small signal. It may not have enough water for the colony.',
     r_water: 'This is it! A huge pool of fresh water under the ice! Now find your way back to the colony.',

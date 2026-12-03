@@ -177,6 +177,8 @@ body.m-earth.t-cadet #touch [data-k=action]{display:none}
 <script src="voice-lines.js"></script>
 <script src="planets.js"></script>
 <script src="ship-view.js"></script>
+<script src="pad-view.js"></script>
+<script src="alarm.js"></script>
 <script src="rover-cockpit.js"></script>
 <script src="radio.js"></script>
 <script src="room-radio.js"></script>
@@ -359,12 +361,19 @@ let gpPrev={};
    once on the joystick setup screen (press J on the "who is flying" screen) and remembered on this computer. */
 const PADDEF={thrust:[0,7],retro:[1,6],action:[2],left:[4],right:[5],talk:[3],restart:[9],ax:0,ay:1,sx:1,sy:1,custom:false};
 let PM=PADDEF;try{const m=JSON.parse(localStorage.getItem('padmap'));if(m&&m.custom)PM=Object.assign({},PADDEF,m)}catch(e){}
+/* The joystick setup is kept on the mission server too, so it is done once for the house, not once per screen or browser. */
+const padPush=m=>{if(ONLINE)fetch('/api/padmap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m||{})}).catch(()=>{})};
+if(ONLINE)fetch('/api/padmap',{cache:'no-store'}).then(r=>r.json()).then(m=>{
+  if(m&&m.custom){PM=Object.assign({},PADDEF,m);try{localStorage.setItem('padmap',JSON.stringify(m))}catch(e){}}
+  else if(PM.custom){const o={};for(const k in PADDEF)o[k]=PM[k];o.hat=PM.hat||{};padPush(o)}      // this screen was set up before the server kept it: share it
+}).catch(()=>{});
+const padStd=()=>{const g=pad();return !g||g.mapping==='standard'};      // an Xbox-style gamepad; a flight stick has no A, X or Start button
 const pb=(gp,k)=>PM[k].some(i=>gp.buttons[i]&&gp.buttons[i].pressed);
 const pax=gp=>[(gp.axes[PM.ax]||0)*PM.sx,(gp.axes[PM.ay]||0)*PM.sy];      // stick right = +, stick forward = -
 const btnPart=i=>i===0?'trigger':i===1?'thumb':i<=5?'top':'base';
 const btnName=i=>({trigger:'Trigger',thumb:'Thumb button'}[btnPart(i)]||'Button '+(i+1)+(btnPart(i)==='top'?' (on top)':' (on the base)'));
-const padName=k=>PM[k].length?(PM.custom?PM[k].map(btnName).join(' or '):{thrust:'A button',retro:'B button',action:'X button',left:'Left bumper',right:'Right bumper',talk:'Y button',restart:'Start button'}[k]):'';
-const talkBtn=()=>PM.custom?(PM.talk.length?'button '+(PM.talk[0]+1):'the TALK button'):'Y';
+const padName=k=>PM[k].length?(PM.custom||!padStd()?PM[k].map(btnName).join(' or '):{thrust:'A button',retro:'B button',action:'X button',left:'Left bumper',right:'Right bumper',talk:'Y button',restart:'Start button'}[k]):'';
+const talkBtn=()=>PM.custom||!padStd()?(PM.talk.length?'button '+(PM.talk[0]+1):'the TALK button'):'Y';
 function readInput(){
   const k=c=>keys.has(c);
   let rot=((k('ArrowRight')||k('KeyD')||touch.right)?1:0)-((k('ArrowLeft')||k('KeyA')||touch.left)?1:0);
@@ -442,7 +451,7 @@ function menuPad(dt){
 
 addEventListener('keydown',e=>{
   if(EMBED&&e.code==='Tab'){e.preventDefault();try{parent.postMessage('mc-keys','*')}catch(x){}return}   // hand the keyboard back to Mission Control
-  if(EMBED&&e.ctrlKey&&e.altKey){e.preventDefault();if(!e.repeat)try{parent.postMessage({deck:e.code},'*')}catch(x){}return}   // the Streonor S10 controller belongs to Mission Control
+  if(parent!==window&&e.ctrlKey&&e.altKey){e.preventDefault();if(!e.repeat)try{parent.postMessage({deck:e.code},'*')}catch(x){}return}   // the Streonor S10 controller belongs to Mission Control
   audioInit();markActive();
   if(fbOpen){if(e.code==='Escape')fbClose();return}      // the feedback card has the keyboard
   if(SPECTATOR)return;
@@ -567,7 +576,7 @@ function drawShip(px,py,a,sc,fx,o){ // the little Callisto One shuttle
   ctx.restore();
 }
 function driftLine(s,secs){
-  if(SPECTATOR)return;
+  if(SPECTATOR||s.done)return;      // no drift line once the flight is over (after a crash or a landing)
   const x2=sx(s.x+s.vx*secs),y2=sy(s.y+s.vy*secs),x1=sx(s.x),y1=sy(s.y);
   if(Math.hypot(x2-x1,y2-y1)<14)return;
   ctx.strokeStyle='rgba(189,216,238,.75)';ctx.lineWidth=1.5;ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
@@ -736,7 +745,7 @@ const guidePitch=alt=>alt<800?0:Math.pow(clamp((alt-800)/11000,0,1),.55)*1.48;
 const CLOUDS=Array.from({length:14},(_,i)=>({x:i*900+Math.random()*500,y:1200+Math.random()*4200,w:260+Math.random()*380}));
 const launch={
   id:'launch',name:'Launch to Orbit',badge:'Liftoff',
-  goal:['Blast off and climb above the blue sky into space.','Tilt over and go sideways FAST — that is what keeps you in orbit.','When a stage runs dry, drop it and fire the next engine.'],
+  goal:['<b>Your goal: get the rocket into orbit, circling the Earth.</b>','Blast off and climb above the blue sky into space.','Tilt over and go sideways FAST — that is what keeps you in orbit.','When a stage runs dry, drop it and fire the next engine.'],
   lesson:'Going up is not enough. Orbit means falling around the planet so fast that you keep missing it.',
   keys:[['↑','Hold to fire the engine'],['← →','Tilt the rocket'],['Space','Drop the empty stage']],
   init(T){const rk=ROCKETS[save.rocket]||ROCKETS.starship,last=rk.stages.length-1;
@@ -1056,7 +1065,7 @@ const walk={
   },
   gauges(s){walkSpot(s);const sp=Math.hypot(s.vx,s.vy),get=s.phase==='get',t=get?{x:s.cx,y:s.cy}:s.phase==='go'?PANEL:HATCH,
       rel=get?Math.hypot(s.vx-s.cvx,s.vy-s.cvy):sp,lim=get?s.vmax*1.3:s.vmax;
-    return [{label:get?'TO COMPUTER':s.phase==='go'?'TO PANEL':'TO HATCH',value:Math.round(Math.hypot(s.x-t.x,s.y-t.y))+' m',ok:null},
+    return [{label:get?'TO COMPUTER':s.phase==='go'?'TO PANEL':'TO HATCH',value:Math.round(Math.max(0,Math.hypot(s.x-t.x,s.y-t.y-(s.phase==='back'?4:0))-(get?12:s.phase==='go'?16:11)))+' m',ok:null},
       {label:(get?'SPEED VS COMPUTER':'DRIFT')+' (safe < '+lim.toFixed(1)+')',value:rel.toFixed(1)+' m/s',ok:rel<=lim},
       s.real?{label:'COMPUTER',value:get?'FLOATING':s.phase==='go'?(s.fix>0?'PLUGGING IN '+Math.round(s.fix*100)+'%':'CARRYING'):'PLUGGED IN',ok:s.phase==='back'?true:null}
         :{label:'REPAIR',value:s.phase==='go'?Math.round(s.fix*100)+'%':'DONE',ok:s.phase==='back'?true:null}]},
@@ -1177,7 +1186,7 @@ const land={
     const fm=45*T.fuel,p=T.id==='cadet'?{x:-120,y:330,vx:10}:T.id==='pilot'?{x:-330,y:420,vx:22}:{x:-520,y:520,vx:36};
     if(REAL){p.x=2*PADX-p.x;p.vx=-p.vx}      // the real approach comes in from the other side of the colony
     return Object.assign(p,{T,vy:0,a:0,w:0,fuel:fm,fmax:fm,fx:{},t:0,half:T.id==='cadet'?48:T.id==='pilot'?32:22,
-      vyMax:4*T.tol,vxMax:3*T.tol,aMax:.2*T.tol,fuelFrac(){return this.fuel/this.fmax}});
+      vyMax:4*T.tol*(T.id==='cadet'?1.25:1),vxMax:3*T.tol,aMax:.2*T.tol,fuelFrac(){return this.fuel/this.fmax}});      // Cadets may touch down a little faster (8 m/s, was 6.4): first-time testers kept crashing here
   },
   step(s,inp,dt){landerStep(s,inp,dt,E_CAL)},
   hint(s){return landerHint(s,E_CAL)},
@@ -1294,12 +1303,12 @@ const rover={
     'It is dark: your headlights show the way, and your map only shows what they have lit up. Save enough battery to get home.'],
   lesson:'Rovers on the Moon and Mars run on batteries and solar power, so drivers plan every route to save energy. Going downhill can even recharge the battery.',
   keys:[['↑','Drive forward'],['↓','Brake, then reverse'],['← →','Steer']],
-  init(T){const v9=rvVariant();rvLayout(T.id,v9);rvMap();const cap=T.id==='cadet'?260:T.id==='pilot'?190:160;   // a perfect route uses ~106 at every rank; the rest is for hunting and wrong turns
-    return {T,x:HOME_RV.x+30,y:HOME_RV.y,a:0,v:0,bat:cap,fmax:cap,fuelName:'BATTERY',starT:[.25,.12],fx:{},t:0,t0:null,
+  init(T){const v9=rvVariant();rvLayout(T.id,v9);rvMap();const multi=T.id!=='cadet',cap=T.id==='cadet'?260:T.id==='pilot'?290:250;   // Pilot and Commander fill the tank at BOTH pools, so they carry battery for the extra leg   // a perfect route uses ~106 at every rank; the rest is for hunting and wrong turns
+    return {T,multi,x:HOME_RV.x+30,y:HOME_RV.y,a:0,v:0,bat:cap,fmax:cap,fuelName:'BATTERY',starT:[.25,.12],fx:{},t:0,t0:null,
       v9,sites:ICE_SETS[v9].map((q,i)=>({i,x:q.x,y:q.y,big:q.big,scan:0,done:false})),trail:[[HOME_RV.x+30,HOME_RV.y]],up:0,side:0,slip:false,note:null,noteT:0,
       dist:0,slopeDist:0,down:false,regen:0,bumps:0,tipLim:T.id==='cadet'?.6:T.id==='pilot'?.46:.4,climbLim:.45,route:false,fuelFrac(){return this.bat/this.fmax}}},
-  found(s){return s.sites.find(q=>q.big).done},
-  target(s){if(rover.found(s))return HOME_RV;return s.sites.find(q=>q.big)},
+  found(s){return s.sites.find(q=>q.big).done&&(!s.multi||s.sites.find(q=>!q.big).done)},
+  target(s){if(rover.found(s))return HOME_RV;const big=s.sites.find(q=>q.big);return big.done?s.sites.find(q=>!q.big):big},
   step(s,inp,dt){
     s.noteT-=dt;s.fx={};
     if(s.t0==null){if(inp.thrust||inp.retro||inp.rot)s.t0=s.t;else return}
@@ -1333,9 +1342,13 @@ const rover={
     if(s.side>s.tipLim&&Math.abs(s.v)>1){boom(s.x,s.y,60,[C.orange,C.cream,C.metal],30);return finish(s,false,'Tipped over!','The rover rolled over on a sideways slope.','t_r_tip')}
     if(crevDist(s.x,s.y)<5){boom(s.x,s.y,60,[C.orange,C.cream,C.sky],30);return finish(s,false,'Into the crevasse!','The rover slid into a crack in the ice.','t_r_crevasse')}
     for(const q of s.sites){if(q.done)continue;
-      if(Math.hypot(s.x-q.x,s.y-q.y)<14&&Math.abs(s.v)<1){q.scan+=dt/3;if(q.scan>=1){q.done=true;sfx.good();s.note=q.big?'r_water':'r_small';s.noteT=4;Voice.add([s.note]);
+      if(Math.hypot(s.x-q.x,s.y-q.y)<14&&Math.abs(s.v)<1){q.scan+=dt/3;if(q.scan>=1){q.done=true;sfx.good();s.note=s.multi?(rover.found(s)?'r_full':'r_half'):q.big?'r_water':'r_small';s.noteT=4;Voice.add([s.note]);
         boom(q.x,q.y,30,q.big?[C.sky,C.cream,C.chart]:[C.metal,C.cream],14)}}
       else q.scan=Math.max(0,q.scan-dt*.2)}
+    {const dh=Math.hypot(s.x-HOME_RV.x,s.y-HOME_RV.y);      // parked at the colony with the job not finished: the rover plugs in and recharges (slower for Commanders)
+      if(!rover.found(s)&&dh<34&&Math.abs(s.v)<2.5){if(s.bat<s.fmax){s.bat=Math.min(s.fmax,s.bat+s.fmax*(s.T.id==='commander'?.1:.22)*dt);s.regen=.6}
+        if(!s.chg&&s.t0!=null&&s.dist>80){s.chg=true;s.note=s.multi&&s.sites.some(q=>q.done)?'r_charge_more':'r_charge';s.noteT=5;Voice.add([s.note])}}
+      else if(dh>70)s.chg=false}
     if(rover.found(s)&&Math.hypot(s.x-HOME_RV.x,s.y-HOME_RV.y)<34&&Math.abs(s.v)<2.5)
       return finish(s,true,'Water for the colony!','You found the big pool under the ice and made it home. The colony has water for years.',null,
         score([[.8,(s.slopeDist/Math.max(1,s.dist))/.25],[.08*s.bumps,1]]));
@@ -1365,7 +1378,7 @@ const rover={
     const small=s.sites.find(q=>!q.big);
     return [{label:'SLOPE',value:sl<.15?'FLAT':sl<.3?'HILLY':sl<.45?'STEEP':'TOO STEEP',ok:sl<.15?true:sl<.3?null:false},
       found?{label:'WATER RADAR',value:'FOUND',ok:true}:{label:'WATER RADAR',value:sig+'% '+(s.trend>0?'▲':s.trend<0?'▼':''),ok:sig>80?true:null},
-      {label:'WATER FOUND',value:found?'ENOUGH!':small.done?'TOO LITTLE':'NONE YET',ok:found?true:small.done?false:null}]},
+      {label:s.multi?'WATER TANK':'WATER FOUND',value:s.multi?(s.sites.filter(q=>q.done).length+' OF 2 POOLS'):found?'ENOUGH!':small.done?'TOO LITTLE':'NONE YET',ok:found?true:s.multi?null:small.done?false:null}]},
   draw(s,time){      // the view from the driver's seat (rover-cockpit.js)
     rvLayout(s.T.id,s.v9||0);rvMap();cam.z=1;cam.x=s.x;cam.y=s.y;
     RoverCockpit.draw(s,time);
@@ -1765,7 +1778,7 @@ const Store=ONLINE?{
   board:m=>api('/api/board?mission='+encodeURIComponent(m))
 }:{
   crew:async()=>{const d=local.db();return {crew:League.crew(d),stay:d.stay}},
-  join:async(first,initial)=>{const d=local.db(),id=(League.cleanFirst(first)+'|'+League.cleanInitial(initial)).toLowerCase(),existed=!!d.players[id],p=League.addPlayer(d,first,initial,Date.now());local.put(d);return {player:p,existed}},
+  join:async(first,initial)=>{const d=local.db(),id=(League.cleanFirst(first)+'|'+League.cleanInitial(initial)).toLowerCase(),existed=!!d.players[id]&&!d.players[id].archived,p=League.addPlayer(d,first,initial,Date.now());local.put(d);return {player:p,existed}},
   run:async r=>{const d=local.db(),res=League.recordRun(d,r,Date.now());local.put(d);return res},
   board:async m=>{const d=local.db();return {stay:League.board(d,m,d.stay.id,5),all:League.board(d,m,null,5),stayStarted:d.stay.started}}
 };
@@ -1842,18 +1855,27 @@ const realRank=id=>{const w=(player&&player.wins[id])||{};return ['commander','p
 async function showCrewReal(intro){
   player=null;
   setScreen('<div class="panel"><div class="brand">'+emblem()+'<div><h1>'+UNIT+'</h1><p>'+(REAL==='ship'?'The ship · flight deck':'Callisto colony · rover bay')+'</p></div></div>'+
-    '<div class="step">'+(REAL==='ship'?'Who is flying the ship?':'Who is driving the rover?')+' <span>(pass '+CLEAR_AT+' training missions in the garage to be cleared)</span></div><div class="grid crew" id="crewlist"></div>'+footer()+'</div>','crew');
-  let list=[];
+    '<div class="step">'+(REAL==='ship'?'Who is flying the ship?':'Who is driving the rover?')+'</div><p style="margin:6px 0 14px;font-size:clamp(26px,3.4vw,60px);line-height:1.15;font-weight:800;color:var(--orange)">Pass '+CLEAR_AT+' flight school missions at Mission Control (in the garage) first.</p><div class="grid crew" id="crewlist"></div>'+footer()+'</div>','crew');
+  let list=[],sig='';
   try{list=(await Store.crew()).crew}catch(e){toast('Cannot reach the mission server. Is it running?')}
   if(state!=='crew')return;
+  const render=()=>{
   const box=document.getElementById('crewlist');if(!box)return;
+  const was=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.p:null;
+  sig=JSON.stringify(list.map(p=>[p.id,p.done,p.real||0]));
   box.innerHTML=list.length?list.slice(0,24).map(p=>{const ok=p.done>=CLEAR_AT;return '<button class="card" data-p="'+esc(p.id)+'"><span class="num">'+(ok?'CLEARED FOR FLIGHT ✓':'IN TRAINING · '+p.done+' OF '+CLEAR_AT)+'</span><b>'+esc(p.name)+'</b>'+
     '<span class="dots">'+ORDER.map((m,i)=>'<i class="'+(i<(p.real||0)?'on':'')+'"></i>').join('')+'</span></button>'}).join('')
-    :'<p style="color:var(--sky)">No crew yet. Sign up at the flight school in the garage first.</p>';
+    :'<p style="color:var(--cream);font-size:clamp(24px,3vw,52px);line-height:1.2;font-weight:700">No crew yet. Sign up at the flight school at Mission Control (in the garage) first.</p>';
   on('[data-p]',b=>{const p=list.find(x=>x.id===b.dataset.p);if(!p)return;
-    if(p.done<CLEAR_AT){sfx.bonk();toast(p.name+' has passed '+p.done+' of '+CLEAR_AT+' training missions. Finish training in the garage first.');return}
+    if(p.done<CLEAR_AT){sfx.bonk();toast(p.name+' has passed '+p.done+' of '+CLEAR_AT+' training missions. Finish flight school at Mission Control (in the garage) first.');return}
     player=p;sfx.good();showReal()});
-  if(list.length)navFocus(ui.querySelector('[data-p]'));
+  const f=(was&&[...ui.querySelectorAll('[data-p]')].find(b=>b.dataset.p===was))||ui.querySelector('[data-p]');if(f)navFocus(f);
+  };
+  render();
+  /* the list keeps itself up to date: a crew member who has just finished flight school shows as cleared within a few seconds, with nothing to press */
+  clearInterval(showCrewReal.t);
+  showCrewReal.t=setInterval(async()=>{if(state!=='crew'||player){clearInterval(showCrewReal.t);return}
+    try{const l=(await Store.crew()).crew;if(state!=='crew'||player)return;if(JSON.stringify(l.map(p=>[p.id,p.done,p.real||0]))!==sig){const newly=l.filter(p=>p.done>=CLEAR_AT&&!(list.find(x=>x.id===p.id&&x.done>=CLEAR_AT)));list=l;render();if(newly.length){sfx.good();toast(newly[0].name+' is cleared for flight!')}}}catch(e){}},3000);
 }
 /* the real journey: one mission at a time, in story order. Mission 5 (the rover) is driven from the dome. */
 let realPoll=0,realPick='';
@@ -2049,7 +2071,7 @@ function padSetupDraw(msg){
   padSet.shown=!!gp;
 }
 function padSetupNext(){padSet.i++;padSet.wait=true;sfx.good();markActive();
-  if(padSet.i>=PADSTEPS.length){clearInterval(padSet.timer);PM=Object.assign({},PADDEF,padSet.m);try{localStorage.setItem('padmap',JSON.stringify(padSet.m))}catch(e){}padSet=null;toast('Joystick saved. Ready to fly!');showCrew(false);return}
+  if(padSet.i>=PADSTEPS.length){clearInterval(padSet.timer);PM=Object.assign({},PADDEF,padSet.m);try{localStorage.setItem('padmap',JSON.stringify(padSet.m))}catch(e){}padPush(padSet.m);padSet=null;toast('Joystick saved. Ready to fly!');showCrew(false);return}
   padSetupDraw()}
 function padSetupTick(){
   if(state!=='padsetup'||!padSet){if(padSet)clearInterval(padSet.timer);padSet=null;return}
@@ -2075,7 +2097,7 @@ function padSetupTick(){
 function padSetupKey(code){
   if(!padSet)return;
   if(code==='Escape'){clearInterval(padSet.timer);padSet=null;showCrew(false)}
-  else if(code==='KeyG'){clearInterval(padSet.timer);padSet=null;PM=PADDEF;try{localStorage.removeItem('padmap')}catch(e){}toast('Using the standard gamepad buttons.');showCrew(false)}
+  else if(code==='KeyG'){clearInterval(padSet.timer);padSet=null;PM=PADDEF;try{localStorage.removeItem('padmap')}catch(e){}padPush({});toast('Using the standard gamepad buttons.');showCrew(false)}
   else if(code==='KeyS'||code==='Enter'){if(PADSTEPS[padSet.i][0]==='ax'||PADSTEPS[padSet.i][0]==='ay')padSetupDraw('This one cannot be skipped. Push the stick.');else padSetupNext()}
 }
 function showBrief(id,step){
@@ -2213,10 +2235,22 @@ const link={ok:false,stations:{},busy:false,chan:null,
     if(!ONLINE){if(this.chan)this.chan.onmessage=e=>fn(e.data.kind,e.data.obj);return}
     if(parent!==window&&(EMBED||/[?&]feed/.test(location.search))){      // inside the Mission Control screen: it passes the live feed along, so the whole screen needs only one connection
       link.ok=true;addEventListener('message',e=>{const d=e.data;if(!d||!d.cal)return;let o;try{o=JSON.parse(d.d)}catch(x){return}if(d.k==='stations'){link.stations=o;linkStatus()}fn(d.k,o)});return}
-    const es=new EventSource('/api/stream?station='+(SPECTATOR?(/[?&]feed/.test(location.search)?'feed':'window'):REAL==='ship'?'cockpit':REAL==='dome'?'dome':'control'));   // reconnects by itself
-    es.onopen=()=>{link.ok=true;linkStatus()};es.onerror=()=>{link.ok=false;linkStatus()};
-    for(const k of['sim','real','mc','event','stations'])es.addEventListener(k,e=>{let o;try{o=JSON.parse(e.data)}catch(x){return}
-      if(k==='stations'){link.stations=o;linkStatus()}fn(k,o)});
+    /* the live line to the mission server. A browser's own reconnecting can give up for good (the server PC restarting is enough), so this watches the line itself:
+       after 12 seconds of silence it opens a fresh one, and until the server answers it drops any emergency left on screen, so a stale alarm can never hold a flight. */
+    let es=null,heard=Date.now(),lastMcMsg=null,cleared=false;
+    const open=()=>{try{if(es)es.close()}catch(x){}
+      es=new EventSource('/api/stream?station='+(SPECTATOR?(/[?&]feed/.test(location.search)?'feed':'window'):REAL==='ship'?'cockpit':REAL==='dome'?'dome':'control'));
+      es.onopen=()=>{link.ok=true;linkStatus()};es.onerror=()=>{link.ok=false;linkStatus()};
+      es.addEventListener('build',e=>{heard=Date.now();let b;try{b=JSON.parse(e.data)}catch(x){return}      // the files on the server are newer than this page: reload, but never in the middle of a flight
+        if(!link.build){link.build=b;return}if(b!==link.build&&REAL){clearInterval(link.rl);link.rl=setInterval(()=>{if(state!=='play'&&state!=='ending'&&!(RoomRadio.busy&&RoomRadio.busy()))location.reload()},2000)}});
+      for(const k of['sim','real','mc','event','stations'])es.addEventListener(k,e=>{heard=Date.now();let o;try{o=JSON.parse(e.data)}catch(x){return}
+        if(k==='mc'){lastMcMsg=o;cleared=false}
+        if(k==='stations'){link.stations=o;linkStatus()}fn(k,o)})};
+    open();
+    if(REAL)setInterval(()=>{if(Date.now()-heard<12000)return;      // the cockpit hears from the server every second, so 12 quiet seconds means the line is dead
+      link.ok=false;linkStatus();
+      if(lastMcMsg&&!cleared&&(lastMcMsg.event||lastMcMsg.alert||lastMcMsg.countdown)){cleared=true;fn('mc',Object.assign({},lastMcMsg,{event:null,alert:false,countdown:0}))}
+      heard=Date.now()-6000;open()},3000);
   }};
 try{link.chan=new BroadcastChannel('flightschool')}catch(e){}
 function linkStatus(){
@@ -2225,6 +2259,19 @@ function linkStatus(){
   const n=link.stations.window||0;
   el.innerHTML=link.ok?'<span style="color:'+C.ok+'">●</span> Ship window: '+(n?'connected':'not connected'):'<span style="color:'+C.bad+'">●</span> Mission server offline';
 }
+/* goodnight: the mission server says every screen is to be black and silent. Any key, click or joystick button wakes the whole house. */
+let asleep=false,sleepEl=null,sleepPad=true;
+function setAsleep(v){
+  if(v===asleep)return;asleep=v;
+  if(!sleepEl){sleepEl=document.createElement('div');sleepEl.style.cssText='position:fixed;inset:0;z-index:99999;background:#000;display:none;cursor:none';document.body.appendChild(sleepEl)}
+  sleepEl.style.display=v?'block':'none';
+  if(v){try{Voice.stop()}catch(e){}try{setThrust(0)}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{Radio.stop()}catch(e){}try{AC&&AC.suspend()}catch(e){}}
+  else{try{AC&&AC.resume()}catch(e){}}
+}
+const wakeUp=()=>{try{fetch('/api/director',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({act:'sleep',v:false})}).catch(()=>{})}catch(e){}};
+addEventListener('keydown',e=>{if(asleep){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)wakeUp()}},true);
+addEventListener('pointerdown',e=>{if(asleep){e.preventDefault();e.stopImmediatePropagation();wakeUp()}},true);
+setInterval(()=>{if(!asleep){sleepPad=true;return}try{if(Voice.cur||(Voice.queue&&Voice.queue.length))Voice.stop();if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}const g=pad(),any=!!g&&g.buttons.some(b=>b&&b.pressed);if(any&&!sleepPad)wakeUp();sleepPad=any},150);
 function simPacket(inp){
   const playing=(state==='play'||state==='ending')&&S;
   return {run:runId,screen:state,id:mission?mission.id:null,tier:save.tier,rocket:save.rocket,player:player?player.name:null,
@@ -2240,7 +2287,9 @@ function simPacket(inp){
 let spec=null,specAt=-1e9,specInp=null,boomRun=-1,resSeen={run:-1,at:0};
 let realAt=-1e9,lastMc=null;
 function onLink(kind,m){
-  if(kind==='mc'){lastMc=m;lastMcAt=Date.now();if(REAL)RoomRadio.onMc(m);return}
+  if(kind==='event'&&m&&m.type==='new_stay'){try{localStorage.setItem('shipScene','pad')}catch(e){}shipScene='pad'}
+  if(kind==='event'&&m&&m.type==='new_stay'&&!SPECTATOR&&ONLINE){location.reload();return}      // new guests: every screen goes back to a fresh start
+  if(kind==='mc'){setAsleep(!!m.sleep);lastMc=m;lastMcAt=Date.now();if(!EMBED&&!CAM&&!DEMO)CallistoAlarm.update(m.event,m.alert);if(REAL)RoomRadio.onMc(m);return}
   if(!SPECTATOR||!m)return;
   if(kind==='real'){if(CAM&&(m.real==='dome'||m.id==='rover')!==CAMR)return;realAt=performance.now()}else if(kind==='sim'){if(CAM||performance.now()-realAt<4000)return}else return;
   const prev=S;spec=m;specAt=performance.now();
@@ -2341,10 +2390,21 @@ function spectate(dt,time){
     if(live&&spec.player){ctx.textAlign='right';ctx.fillStyle=C.sky;ctx.font='600 '+m*.55+'px '+FONT;ctx.fillText(spec.player,W-m,m*1.52)}
     return}
   const view=windowView(fresh);
-  if(CAM){view.cam=true;ShipView.draw(ctx,W,H,DPR,time,dt,view);     // the camera on the outside of the ship
+  if(CAM){const flying=fresh&&S&&mission&&mission.id!=='rover';
+    if(flying){      // someone is flying: the tracking camera shows the flight itself, exactly as it happens
+      const vw=1180,vh=Math.round(vw*H/W),k=W/vw,W0=W,H0=H,VX=VIEWX;
+      ctx.save();ctx.scale(k,k);W=vw;H=vh;VIEWX=0;
+      try{mission.draw(S,time);drawParts(dt)}catch(e){}finally{W=W0;H=H0;VIEWX=VX;ctx.restore()}
+    }else{view.cam=true;ShipView.draw(ctx,W,H,DPR,time,dt,view)}     // nobody flying: the camera on the outside of the ship
+    const res=fresh&&spec&&spec.result&&performance.now()-resSeen.at<20000?spec.result:(flying&&S.done?S.done:null);
+    if(res){const bh=H*.3,by=H*.35,on=Math.floor(time*2)%2;      // how the flight ended, in big letters
+      ctx.fillStyle=res.win?'rgba(20,90,50,.88)':'rgba(150,20,20,.88)';ctx.fillRect(0,by,W,bh);
+      ctx.strokeStyle=res.win?'#7CFFB2':(on?'#ffd0c8':'#ff5b4d');ctx.lineWidth=3;ctx.strokeRect(-4,by,W+8,bh);
+      ctx.textAlign='center';ctx.fillStyle=C.cream;ctx.font='800 '+bh*.36+'px '+FONT;ctx.fillText(res.win?'SUCCESS!':/crash|fast|hit|fell/i.test(res.title||'')?'CRASH!':'MISSION FAILED',W/2,by+bh*.47);
+      ctx.font='600 '+bh*.2+'px '+FONT;ctx.fillText((spec.player?spec.player+' · ':'')+(res.title||''),W/2,by+bh*.8)}
     const m=Math.max(14,H*.045),t=specText(fresh);ctx.textAlign='left';
     ctx.fillStyle=C.bad;if(Math.floor(time*1.5)%2){ctx.beginPath();ctx.arc(m*1.2,m*1.3,m*.3,0,6.3);ctx.fill()}
-    ctx.fillStyle=C.cream;ctx.font='700 '+m*.62+'px '+FONT;ctx.fillText('CAM 2 · OUTSIDE · '+(fresh&&S?'LIVE':'STANDING BY'),m*1.8,m*1.52);
+    ctx.fillStyle=C.cream;ctx.font='700 '+m*.62+'px '+FONT;ctx.fillText(flying?'TRACKING CAM · LIVE':'CAM 2 · OUTSIDE · STANDING BY',m*1.8,m*1.52);
     if(fresh&&S){ctx.textAlign='right';ctx.fillStyle=C.sky;ctx.font='600 '+m*.55+'px '+FONT;ctx.fillText(t[0],W-m,m*1.52)}
     ctx.strokeStyle='rgba(247,244,209,.7)';ctx.lineWidth=2;const q=m*.9;for(const [x,y,dx,dy] of [[m*.4,m*.4,1,1],[W-m*.4,m*.4,-1,1],[m*.4,H-m*.4,1,-1],[W-m*.4,H-m*.4,-1,-1]]){ctx.beginPath();ctx.moveTo(x,y+dy*q);ctx.lineTo(x,y);ctx.lineTo(x+dx*q,y);ctx.stroke()}
     return}
@@ -2352,6 +2412,15 @@ function spectate(dt,time){
   porthole(time,fresh);
 }
 
+function glassFrame(top){      // the windshield's frame: four panes of glass, seen from the pilot's seat
+  const p=W*.035,post=W*.012;ctx.fillStyle='#0b0f20';
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(p*1.6,0);ctx.lineTo(p*.5,top);ctx.lineTo(0,top);ctx.fill();
+  ctx.beginPath();ctx.moveTo(W,0);ctx.lineTo(W-p*1.6,0);ctx.lineTo(W-p*.5,top);ctx.lineTo(W,top);ctx.fill();
+  ctx.fillRect(W/2-post,0,post*2,top);ctx.fillRect(0,0,W,top*.035);ctx.fillRect(0,top*.93,W,top*.07);
+  for(const x of [W*.27,W*.73]){const d=(x<W/2?-1:1)*post*1.5;ctx.beginPath();ctx.moveTo(x-post*.5,0);ctx.lineTo(x+post*.5,0);ctx.lineTo(x+d+post*.5,top);ctx.lineTo(x+d-post*.5,top);ctx.fill()}
+  const gl=ctx.createLinearGradient(0,0,W*.4,top);gl.addColorStop(0,'rgba(189,216,238,.08)');gl.addColorStop(.6,'rgba(189,216,238,0)');ctx.fillStyle=gl;ctx.fillRect(0,0,W*.5,top);
+  ctx.fillStyle='#F68842';for(let i=0;i<7;i++){ctx.globalAlpha=.5+.5*Math.sin(performance.now()/400+i*1.3);ctx.beginPath();ctx.arc(W*(.2+i*.1),top*.965,Math.max(3,top*.007),0,6.3);ctx.fill()}ctx.globalAlpha=1;   // lights along the dashboard
+}
 /* ---------- the ship cockpit (bedroom): windshield on top, instrument panel below ---------- */
 function cockpitFrame(time,dt,hid){
   const top=Math.round(H*.5),pad=Math.round(H*.022),walk=mission.id==='walk';
@@ -2413,7 +2482,8 @@ function frame(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   if(SPECTATOR){spectate(dt,time);requestAnimationFrame(frame);return}
   let inp={rot:0,thrust:false,retro:false,strafe:0,action:false};
-  const held=REAL&&RoomRadio.busy();      // an emergency in this room puts the flight on hold
+  const mcJob=EMBED&&lastMc&&Date.now()-lastMcAt<5000&&((lastMc.event&&lastMc.event.state==='active'&&lastMc.event.tasks.some(t=>t.room==='mc'&&!t.done))||lastMc.alert);      // Mission Control has an emergency job: the training flight waits
+  const held=(REAL&&RoomRadio.busy())||mcJob||asleep;      // an emergency in this room puts the flight on hold
   if(held)menuPad(dt);
   if(state==='play'&&!held&&!fbOpen){
     inp=readInput();
@@ -2433,9 +2503,12 @@ function frame(t){
       if(Voice.curHint&&Voice.curHint!==hid&&time-hintNow.since>1.2)Voice.stop();   // never finish saying something that is no longer true   // spoken coaching once a hint settles
     }
   }else{
-    cam.x=time*14;cam.y=0;cam.z=1;shx=shy=0;ctx.fillStyle=C.space;ctx.fillRect(0,0,W,H);drawSpace(1,time);
-    const jr=Math.min(W,H)*.34;ctx.globalAlpha=.55;ctx.drawImage(JUP,W-jr*1.25,H-jr*1.2,jr*2,jr*2);ctx.globalAlpha=1;
+    cam.x=time*14;cam.y=0;cam.z=1;shx=shy=0;ctx.fillStyle=C.space;ctx.fillRect(0,0,W,H);
+    if(REAL==='ship'){const v=windowView(false);v.wide=true;ShipView.draw(ctx,W,H,DPR,time,dt,v);glassFrame(H)}      // the cockpit: you are sitting in the ship, looking out of its windshield
+    else if(!REAL&&!DEMO&&typeof PadView!=='undefined')PadView.draw(ctx,W,H,time,{x:.86});                                           // Mission Control: the rocket waiting on the launch pad
+    else{drawSpace(1,time);const jr=Math.min(W,H)*.34;ctx.globalAlpha=.55;ctx.drawImage(JUP,W-jr*1.25,H-jr*1.2,jr*2,jr*2);ctx.globalAlpha=1}
   }
+  if(mcJob&&state==='play'){markActive();banner('EMERGENCY! Flight paused',1)}
   // kiosk: if nobody touches anything for a while, go back to "who is flying?"
   const idle=(performance.now()-lastActive)/1000;
   if(state!=='crew'&&idle>(state==='play'?180:240)){markActive();Voice.stop();showCrew(false)}
@@ -2453,6 +2526,11 @@ if(REAL){document.title='Callisto One — '+(REAL==='ship'?'Ship Cockpit':'Rover
 if(SPECTATOR){state='spectate';ui.classList.add('hidden');document.title='Callisto One — Ship Window';document.body.style.cursor='none'}
 else showCrew();
 requestAnimationFrame(frame);
+/* tells the server a player is really here (a key, the mouse, a joystick button or the stick moving), so the game can pause itself when nobody is */
+(function(){let last=0;const ax=[];const ping=()=>{if(!ONLINE)return;const n=Date.now();if(n-last<15000)return;last=n;try{fetch('/api/touch',{method:'POST',keepalive:true}).catch(()=>{})}catch(e){}};
+addEventListener('keydown',ping,true);addEventListener('pointerdown',ping,true);
+setInterval(()=>{let g=null;try{g=Array.from(navigator.getGamepads()).find(x=>x&&x.connected)}catch(e){}if(!g)return;
+let hit=g.buttons.some(b=>b&&b.pressed);g.axes.forEach((v,i)=>{if(ax[i]!=null&&Math.abs(v-ax[i])>.15)hit=true;ax[i]=v});if(hit)ping()},250)})();
 </script>
 </body>
 </html>
