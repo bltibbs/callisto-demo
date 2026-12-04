@@ -54,6 +54,8 @@ const RoomRadio = (() => {
 #rr-jobs .code{font-size:22px;font-weight:800;letter-spacing:.06em;color:#F68842}#rr-jobs .dots{font-size:24px;letter-spacing:.3em;color:#6fdc8c}
 #rr-jobs .end{font-size:26px;font-weight:700;text-align:center;padding:12px}
 #rr-jobs small{color:#BDD8EE;font-size:14px}
+#rr-jobs .job.hinted{border-color:#F68842;border-style:dashed}#rr-jobs p.hint{font-size:17px;color:#F7F4D1;border-left:4px solid #F68842;padding-left:10px}#rr-jobs p.hint b{color:#F68842;letter-spacing:.08em;margin-right:6px}
+#rr-jobs .hintrow{display:flex;align-items:center;gap:12px;color:#BDD8EE;font-size:14px}#rr-jobs .hintrow button{min-height:44px;padding:6px 18px;border-radius:10px;border:2px solid #F68842;background:#111a3d;color:#F68842;font:800 16px Poppins,system-ui,sans-serif;cursor:pointer}#rr-jobs .hintrow button.nf,#rr-jobs .hintrow button:focus{outline:4px solid #F68842;outline-offset:2px}
 #rr-flash{position:fixed;inset:0;z-index:44;pointer-events:none;display:none;box-shadow:inset 0 0 0 10px #ff4b3e;animation:rrp 1s steps(2) infinite}
 @keyframes rrp{50%{box-shadow:inset 0 0 0 10px rgba(255,75,62,.15)}}
 #rr-flash b{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#b3261e;color:#fff;font:800 20px Poppins,system-ui,sans-serif;letter-spacing:.1em;padding:6px 18px;border-radius:10px}
@@ -70,6 +72,7 @@ const RoomRadio = (() => {
     addEventListener('blur', () => { if (held) up(); kbFire = false; });
     addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') kbFire = true; }, true);      // holding Space (or Enter) is the keyboard's FIRE for the hold jobs
     addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'Enter') kbFire = false; }, true);
+    addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && busy() && state !== 'name') { e.preventDefault(); askHint(); } }, true);      // H: a hint for the job on screen
     jobs.addEventListener('click', jobClick);
     jobs.addEventListener('pointerdown', e => { const b = e.target.closest('[data-hold]'); if (b) { e.preventDefault(); holdStart(b, true); } });      // held with the mouse or a finger
     addEventListener('pointerup', holdEnd); addEventListener('pointercancel', holdEnd);
@@ -79,7 +82,7 @@ const RoomRadio = (() => {
       if (y && !ypr) down(); if (!y && ypr) up(); ypr = y;
       const fireHeld = (gp && (pb(gp, 'thrust') || pb(gp, 'action'))) || kbFire || (typeof keys !== 'undefined' && (keys.has('Space') || keys.has('Enter')));
       if (busy()) { const a = document.activeElement, hs = [...jobs.querySelectorAll('[data-hold]')];      // the hold button under the stick, or the only one there is
-        const f = a && a.dataset && a.dataset.hold ? a : jobs.querySelector('[data-hold].nf') || (hs.length === 1 && !jobs.querySelector('button:not([data-hold])') ? hs[0] : hs.length && !(a && jobs.contains(a)) ? hs[0] : null);
+        const f = a && a.dataset && a.dataset.hold ? a : jobs.querySelector('[data-hold].nf') || (hs.length === 1 && !jobs.querySelector('button:not([data-hold]):not([data-hint])') ? hs[0] : hs.length && !(a && jobs.contains(a)) ? hs[0] : null);
         if (f) { if (fireHeld && !holdT) holdStart(f); if (!fireHeld && holdT && !holdPtr) holdEnd(); } }
       draw();
     }, 100);
@@ -92,6 +95,25 @@ const RoomRadio = (() => {
       u.voice = v.find(x => /Google US English|Samantha|Aria|Jenny|Zira/i.test(x.name)) || v[0] || null; u.rate = 1; u.pitch = 1.05; speechSynthesis.speak(u); } catch (e) {}
   }
   const talkHow = () => hasPad() ? 'hold ' + talkBtn() + ' on the joystick while you talk' : 'hold the T key on the keyboard while you talk';
+  /* hints: the server raises a job's hint level when it has sat too long or HINT is asked for (the H key, or the HINT button).
+     1 = said again in plainer words, 2 = the answer is shown, 3 = the computer does it. */
+  let hintSeen = {};
+  function askHint() { ping(660); fetch('/api/hint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).catch(() => {}); }
+  function hintText(x) {
+    const pick = hasPad() ? 'Move the stick to a button and press fire.' : 'Use the arrow keys to pick a button and press the space bar.';
+    if (x.kind === 'hold') return hasPad() ? 'Point the stick at the big button, then hold the fire button down until the bar is full. Do not let go early.' : 'Hold the space bar down until the bar is full. Do not let go early.';
+    if (x.kind === 'order') { if (x.secret) return 'Only Mission Control knows the answer. To ask them, ' + talkHow() + '. Then listen.';
+      return (x.seq.length > 1 ? 'Press these in order: ' + x.seq.map(i => x.labels[i]).join(', then ') + '. ' : 'Press ' + x.labels[x.seq[0]] + '. ') + pick; }
+    if (x.kind === 'match') { if (x.secret) return 'Only Mission Control has the wiring chart. To ask them, ' + talkHow() + '.';
+      return x.map ? CABLE.map((c, i) => c[0].toLowerCase() + ' cable goes in socket ' + (x.map[i] + 1)).join('. ') + '. Pick a cable first, then its socket.' : 'Pick a cable, then press the socket with the same colour. Do all three.'; }
+    if (x.kind === 'info') return 'Read these numbers to Mission Control. To talk, ' + talkHow() + '.';
+    return forKeys(x.text); }
+  function sayHints() {
+    const e = mc && mc.event; if (!e || e.state !== 'active') return;
+    for (const x of e.tasks) { if (x.room !== room || !x.hint) continue; const key = e.id + x.id + x.hint; if (hintSeen[key]) continue; hintSeen[key] = 1;
+      ping(988, 1175); evSig = '';
+      speak(x.hint >= 3 ? 'The computer did that job for you.' : (x.hint === 2 ? (x.shown ? 'Here is the answer. ' : 'Here is more help. ') : 'Here is a hint. ') + hintText(x));
+      jobAt = Math.max(jobAt, Date.now() + 14000); } }
   function sayJobs(first) {
     const e = mc && mc.event; if (!e || e.state !== 'active') return;
     const mine = myJobs().filter(x => !x.done); if (!mine.length) return;
@@ -182,8 +204,8 @@ const RoomRadio = (() => {
   const myJobs = () => mc && mc.event && mc.event.state === 'active' ? mc.event.tasks.filter(x => x.room === room) : [];
   const busy = () => !!(mc && mc.event && (mc.event.state === 'active' ? myJobs().some(x => !x.done) : myJobs().length && now() - mc.event.endedAt < 6000 && evId === mc.event.id));
   function jobHtml(t) {
-    if (t.done) return '<div class="job done"><h3>' + esc2(t.title || t.label) + ' · DONE ✓</h3></div>';
-    let h = '<div class="job"><h3>' + esc2(t.title || t.label) + '</h3><p>' + esc2(forKeys(t.text)) + '</p>';
+    if (t.done) return '<div class="job done"><h3>' + esc2(t.title || t.label) + ' · DONE ✓' + (t.byComputer ? ' (the computer did it)' : '') + '</h3></div>';
+    let h = '<div class="job' + (t.hint ? ' hinted' : '') + '"><h3>' + esc2(t.title || t.label) + '</h3><p>' + esc2(forKeys(t.text)) + '</p>' + (t.hint ? '<p class="hint"><b>HINT</b> ' + esc2(hintText(t)) + '</p>' : '');
     if (t.kind === 'order') { const n = prog[t.id] || 0;
       if (!t.secret) h += '<span class="code">' + t.seq.map((i, j) => j < n ? '✓' : esc2(t.labels[i])).join(' → ') + '</span>';
       else if (t.seq.length > 1) h += '<span class="dots">' + '●'.repeat(n) + '○'.repeat(t.seq.length - n) + '</span>';
@@ -200,16 +222,17 @@ const RoomRadio = (() => {
   }
   function drawJobs() {
     const e = mc && mc.event, show = busy();
+    if (e && e.state === 'active' && !jobFirst && evId === e.id) sayHints();      // before the panel can close: the last job may just have been done by the computer
     jobs.classList.toggle('show', show);
     if (!show) { evSig = ''; return; }
-    if (e.id !== evId) { evId = e.id; prog = {}; selCable = -1; try { Voice.stop(); } catch (x) {} ping(440, 330); jobAt = Date.now() + 5600; jobFirst = true; }
+    if (e.id !== evId) { evId = e.id; hintSeen = {}; prog = {}; selCable = -1; try { Voice.stop(); } catch (x) {} ping(440, 330); jobAt = Date.now() + 5600; jobFirst = true; }
     if (e.state === 'active' && Date.now() >= jobAt) { if (Radio.recording() || playId) jobAt = Date.now() + 4000; else { sayJobs(jobFirst); jobFirst = false; jobAt = Date.now() + 35000; } }      // read the jobs out, and again every so often until they are done
-    const mine = myJobs(), sig = e.id + e.state + mine.map(x => (x.done ? 1 : 0) + JSON.stringify(prog[x.id] || 0)).join() + selCable + hasPad();
+    const mine = myJobs(), sig = e.id + e.state + mine.map(x => (x.done ? 1 : 0) + '' + (x.hint || 0) + (x.secret ? 's' : '') + JSON.stringify(prog[x.id] || 0)).join() + selCable + hasPad();
     if (sig !== evSig) {
       evSig = sig; const focusKey = document.activeElement && jobs.contains(document.activeElement) ? [...jobs.querySelectorAll('button')].indexOf(document.activeElement) : -1;
       jobs.innerHTML = '<div class="box"><div class="top"><b>▲ ' + esc2(e.name) + '</b><span id="rr-tm"></span></div>' +
-        (e.state === 'won' ? '<div class="end" style="color:#6fdc8c">ALL CLEAR! Everyone earns the ' + esc2(e.badge) + ' badge.</div>' : e.state !== 'active' ? '<div class="end">All clear. Systems are safe again.</div>' :
-          mine.map(jobHtml).join('') + '<small>' + (state === 'play' ? 'Your flight is on hold until your jobs are done. ' : '') + (mc.solo ? 'Solo mode: the computer is doing Mission Control\'s jobs. ' : '') + (hasPad() ? 'Use the stick to pick, fire to press.' : 'Use the arrow keys to pick, the SPACE bar to press.') + (mc.solo ? '' : ' Listen to Mission Control on the radio.') + '</small>') + '</div>';
+        (e.state === 'won' ? '<div class="end" style="color:#6fdc8c">ALL CLEAR! Everyone earns the ' + esc2(e.badge) + ' medal.</div>' : e.state !== 'active' ? '<div class="end">All clear. Systems are safe again.</div>' :
+          mine.map(jobHtml).join('') + '<div class="hintrow"><button data-hint>HINT' + (hasPad() ? '' : ' (H key)') + '</button><span>Stuck? Ask for a hint. Help also comes by itself.</span></div><small>' + (state === 'play' ? 'Your flight is on hold until your jobs are done. ' : '') + (mc.solo ? 'Solo mode: the computer is doing Mission Control\'s jobs. ' : '') + (hasPad() ? 'Use the stick to pick, fire to press.' : 'Use the arrow keys to pick, the SPACE bar to press.') + (mc.solo ? '' : ' Listen to Mission Control on the radio.') + '</small>') + '</div>';
       const bs = [...jobs.querySelectorAll('button:not(:disabled)')], f = bs[Math.max(0, Math.min(focusKey, bs.length - 1))];
       if (f && typeof navFocus === 'function') navFocus(f);
     }
@@ -219,6 +242,7 @@ const RoomRadio = (() => {
     fetch('/api/task', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, id: t.id }) }).catch(() => {}); drawJobs(); }
   function jobClick(e) {
     if (!mc || !mc.event || mc.event.state !== 'active') return;
+    if (e.target.closest('[data-hint]')) { askHint(); return; }
     const cb = e.target.closest('[data-cable]'), sk = e.target.closest('[data-socket]'), ob = e.target.closest('[data-job][data-i]'), task = id => mc.event.tasks.find(x => x.room === room && x.id === id);
     if (cb) { selCable = +cb.dataset.cable; ping(660); evSig = ''; drawJobs(); return; }
     if (sk) { const t = task(sk.dataset.job); if (!t) return; const m = prog[t.id] = prog[t.id] || [];

@@ -35,9 +35,11 @@
     'vagina', 'pussy', 'cock', 'twat', 'wank', 'dildo', 'porn', 'boob', 'tits', 'jizz', 'retard', 'fagg', 'faggot', 'kkk', 'hitler',
     'asshole', 'jackass', 'dumbass', 'badass', 'dickhead', 'piss', 'crap', 'sexy', 'horny', 'testicle', 'scrotum', 'rapist', 'molest', 'pedo',
     'chink', 'gook', 'tranny', 'queer', 'damnit', 'goddam', 'motherf', 'bollock', 'bugger', 'puta', 'mierda', 'pendejo', 'culo',
-    'poop', 'fart', 'suck', 'frick', 'frik', 'frig', 'freak', 'fuc', 'fux', 'fcuk', 'fukc', 'phuck', 'shiz', 'butthole', 'weiner', 'wiener', 'peepee', 'poopoo', 'shart', 'skank', 'hoe', 'thot', 'milf', 'cum'];
+    'poop', 'fart', 'suck', 'frick', 'frik', 'frig', 'freak', 'fuc', 'fux', 'fcuk', 'fukc', 'phuck', 'shiz', 'butthole', 'weiner', 'wiener', 'peepee', 'poopoo', 'shart', 'skank', 'hoe', 'thot', 'milf', 'cum',
+    'pnis', 'pnus', 'penus'];   // misspellings a kid used on 2026-12-04 ("Pnis P"), blocked at Brian's request
   const EXACT = ['ass', 'arse', 'anal', 'butt', 'poo', 'pee', 'fag', 'tit', 'dick', 'damn', 'hell', 'sex', 'nut', 'nuts', 'balls', 'ho', 'kys', 'die',
-    'kill', 'nazi', 'kike', 'spic', 'anus', 'orgy', 'gay', 'homo', 'lesbo', 'dyke', 'turd', 'barf', 'vomit', 'puke', 'stupid', 'idiot', 'dumb', 'loser', 'ugly', 'fat', 'pig', 'nob', 'knob'];
+    'kill', 'nazi', 'kike', 'spic', 'anus', 'orgy', 'gay', 'homo', 'lesbo', 'dyke', 'turd', 'barf', 'vomit', 'puke', 'stupid', 'idiot', 'dumb', 'loser', 'ugly', 'fat', 'pig', 'nob', 'knob',
+    'pens', 'peen'];
   const SAFE = ['hoel', 'shoel', 'rhoe', 'phoebe', 'chloe', 'zoe', 'hoeun', 'cumber', 'cuming', 'cumming', 'cummins', 'scott', 'escott']; // real names that contain a blocked bit
   function squash(s) { return s.replace(/(.)\1+/g, '$1'); }
   /* letters kids swap in for a vowel to sneak a word past ("fxck", "fvck", "shyt"): try each one as every vowel */

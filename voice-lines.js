@@ -26,6 +26,7 @@
     name_retry: 'Hmm, Mission Control cannot use that name. Let us try a different one.',
     joined: 'Welcome to the crew. Your journey to Callisto starts on Earth.',
     welcome_back: 'Welcome back. Mission Control has your file ready.',
+    badge_goal: 'Listen up, crew. Pass four flight tests, and Mission Control will give you the secret code for the badge case, and clear you to fly the ship in the bedroom.',
     locked: 'Not yet! Missions open in story order. Your next mission is waiting on the map.',
     hub_next: 'Mission Control here. Your next mission is ready when you are.',
     hub_all_done: 'You have flown the whole journey. Fly any mission again to chase the records.',
