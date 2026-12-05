@@ -99,7 +99,7 @@ const ShipView = (() => {
     g.fillStyle = '#F68842'; g.fillRect(-216, -38, 412, 10); g.fillStyle = '#3658A8'; g.fillRect(-216, -24, 408, 4);
     for (let wx = -168; wx <= 120; wx += 36) { g.fillStyle = '#3658A8'; g.beginPath(); g.arc(wx, 2, 9, 0, TAU); g.fill(); g.fillStyle = lit ? '#BDD8EE' : '#ffd98a'; g.beginPath(); g.arc(wx, 2, 7, 0, TAU); g.fill(); }
     g.fillStyle = '#3658A8'; g.beginPath(); g.ellipse(180, 0, 20, 14, 0, 0, TAU); g.fill(); g.fillStyle = '#BDD8EE'; g.beginPath(); g.ellipse(182, -2, 16, 10, 0, 0, TAU); g.fill();
-    g.fillStyle = lit ? '#3658A8' : '#8fa3d8'; g.font = '800 26px Orbitron,Poppins,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('CALLISTO ONE', -20, 46);
+    g.fillStyle = lit ? '#3658A8' : '#8fa3d8'; g.font = '800 26px Callisto,Poppins,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('CALLISTO ONE', -20, 46);
     g.fillStyle = '#9aa1b3'; g.fillRect(-80, -78, 6, 20); g.beginPath(); g.ellipse(-77, -80, 20, 6, 0, 0, TAU); g.fill();          // the radio dish on top
     g.fillStyle = '#c9cedb'; g.fillRect(-16, 58, 32, 16);                                                                               // the docking port underneath, blinking green
     g.fillStyle = Math.floor(time * 10) % 2 ? '#6fdc8c' : '#2c6b41'; g.fillRect(-16, 72, 32, 6);
@@ -311,7 +311,7 @@ const ShipView = (() => {
     g.fillStyle = hg; g.beginPath(); g.moveTo(-20, y0 - 22 * u); g.lineTo(400 * u, y0 - 46 * u); g.quadraticCurveTo(520 * u, y0 - 50 * u, 580 * u, y0); g.quadraticCurveTo(520 * u, y0 + 50 * u, 400 * u, y0 + 46 * u); g.lineTo(-20, y0 + 60 * u); g.closePath(); g.fill();
     g.fillStyle = '#F68842'; g.fillRect(70 * u, y0 - 24 * u, 150 * u, 10 * u);
     g.fillStyle = lit ? '#1b2a52' : '#ffd98a'; for (const wx of [250, 300, 350]) { g.beginPath(); g.arc(wx * u, y0 - 2 * u, 9 * u, 0, TAU); g.fill(); }
-    g.fillStyle = lit ? '#3658A8' : '#8fa3d8'; g.font = '800 ' + 22 * u + 'px Orbitron,Poppins,system-ui,sans-serif'; g.textAlign = 'left'; try { g.letterSpacing = 2 * u + 'px'; } catch (e) {} g.fillText('CALLISTO ONE', 78 * u, y0 + 30 * u); try { g.letterSpacing = '0px'; } catch (e) {}
+    g.fillStyle = lit ? '#3658A8' : '#8fa3d8'; g.font = '800 ' + 22 * u + 'px Callisto,Poppins,system-ui,sans-serif'; g.textAlign = 'left'; try { g.letterSpacing = 2 * u + 'px'; } catch (e) {} g.fillText('CALLISTO ONE', 78 * u, y0 + 30 * u); try { g.letterSpacing = '0px'; } catch (e) {}
     if (Math.floor(time * 1.3) % 2) { g.fillStyle = '#ff5b4d'; g.beginPath(); g.arc(584 * u, y0, 4 * u, 0, TAU); g.fill(); }
   }
   const lerp2 = (a, b, t) => a + (b - a) * t;

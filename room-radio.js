@@ -30,14 +30,14 @@ const RoomRadio = (() => {
     room = r;
     const css = document.createElement('style');
     css.textContent = `
-#rr-dock{position:fixed;right:14px;top:12px;z-index:40;max-width:min(420px,44vw);display:flex;flex-direction:column;gap:6px;font-family:Orbitron,Poppins,system-ui,sans-serif;pointer-events:none}
+#rr-dock{position:fixed;right:14px;top:12px;z-index:40;max-width:min(420px,44vw);display:flex;flex-direction:column;gap:6px;font-family:Callisto,Poppins,system-ui,sans-serif;pointer-events:none}
 #rr-dock .rr{background:rgba(7,11,26,.86);border:2px solid #3658A8;border-radius:12px;padding:8px 12px;color:#F7F4D1;font-size:14px;line-height:1.3}
 #rr-dock .rr b{display:block;font-size:11px;letter-spacing:.12em;color:#BDD8EE}
 #rr-dock .air{border-color:#ff6b5e;background:rgba(120,20,20,.85)}#rr-dock .air b{color:#ffb3ad}
 #rr-dock .big{font-size:20px;font-weight:700;padding:12px 16px}#rr-dock .big b{font-size:15px}
 #rr-dock .new{border-color:#F68842}#rr-dock .new b{color:#F68842}
 #rr-dock .tr i{display:block;height:6px;border-radius:3px;background:#1c2446;margin-top:5px;overflow:hidden}#rr-dock .tr i u{display:block;height:100%;background:#C8B83E}
-#rr-jobs{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(7,11,26,.82);font-family:Orbitron,Poppins,system-ui,sans-serif;color:#F7F4D1}
+#rr-jobs{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(7,11,26,.82);font-family:Callisto,Poppins,system-ui,sans-serif;color:#F7F4D1}
 #rr-jobs.show{display:flex}
 #rr-jobs .box{width:min(860px,92vw);background:#0d1533;border:3px solid #ff6b5e;border-radius:20px;padding:22px 26px;display:flex;flex-direction:column;gap:14px}
 #rr-jobs .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -45,7 +45,7 @@ const RoomRadio = (() => {
 #rr-jobs .job{border:2px solid #3658A8;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 #rr-jobs .job.done{border-color:#6fdc8c}#rr-jobs h3{margin:0;font-size:14px;letter-spacing:.12em;color:#C8B83E}#rr-jobs p{margin:0;font-size:18px;font-weight:600}
 #rr-jobs .row{display:flex;gap:14px;flex-wrap:wrap}
-#rr-jobs .row button{flex:1;min-width:80px;min-height:70px;border-radius:12px;border:3px solid #BDD8EE;background:#111a3d;color:#F7F4D1;font:800 22px Orbitron,Poppins,system-ui,sans-serif;cursor:pointer;position:relative;overflow:hidden}
+#rr-jobs .row button{flex:1;min-width:80px;min-height:70px;border-radius:12px;border:3px solid #BDD8EE;background:#111a3d;color:#F7F4D1;font:800 22px Callisto,Poppins,system-ui,sans-serif;cursor:pointer;position:relative;overflow:hidden}
 #rr-jobs .row button.hit{background:#6fdc8c;border-color:#6fdc8c;color:#0b1230}
 #rr-jobs .row button.sel{box-shadow:0 0 0 4px #F7F4D1}
 #rr-jobs .row button.nf,#rr-jobs .row button:focus{outline:4px solid #F68842;outline-offset:2px}
@@ -55,12 +55,12 @@ const RoomRadio = (() => {
 #rr-jobs .end{font-size:26px;font-weight:700;text-align:center;padding:12px}
 #rr-jobs small{color:#BDD8EE;font-size:14px}
 #rr-jobs .job.hinted{border-color:#F68842;border-style:dashed}#rr-jobs p.hint{font-size:17px;color:#F7F4D1;border-left:4px solid #F68842;padding-left:10px}#rr-jobs p.hint b{color:#F68842;letter-spacing:.08em;margin-right:6px}
-#rr-jobs .hintrow{display:flex;align-items:center;gap:12px;color:#BDD8EE;font-size:14px}#rr-jobs .hintrow button{min-height:44px;padding:6px 18px;border-radius:10px;border:2px solid #F68842;background:#111a3d;color:#F68842;font:800 16px Orbitron,Poppins,system-ui,sans-serif;cursor:pointer}#rr-jobs .hintrow button.nf,#rr-jobs .hintrow button:focus{outline:4px solid #F68842;outline-offset:2px}
+#rr-jobs .hintrow{display:flex;align-items:center;gap:12px;color:#BDD8EE;font-size:14px}#rr-jobs .hintrow button{min-height:44px;padding:6px 18px;border-radius:10px;border:2px solid #F68842;background:#111a3d;color:#F68842;font:800 16px Callisto,Poppins,system-ui,sans-serif;cursor:pointer}#rr-jobs .hintrow button.nf,#rr-jobs .hintrow button:focus{outline:4px solid #F68842;outline-offset:2px}
 #rr-flash{position:fixed;inset:0;z-index:44;pointer-events:none;display:none;box-shadow:inset 0 0 0 10px #ff4b3e;animation:rrp 1s steps(2) infinite}
 @keyframes rrp{50%{box-shadow:inset 0 0 0 10px rgba(255,75,62,.15)}}
-#rr-flash b{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#b3261e;color:#fff;font:800 20px Orbitron,Poppins,system-ui,sans-serif;letter-spacing:.1em;padding:6px 18px;border-radius:10px}
+#rr-flash b{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#b3261e;color:#fff;font:800 20px Callisto,Poppins,system-ui,sans-serif;letter-spacing:.1em;padding:6px 18px;border-radius:10px}
 #rr-count{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(7,11,26,.88);pointer-events:none}
-#rr-count b{font:800 min(60vw,50vh) Orbitron,Poppins,system-ui,sans-serif;color:#F68842;line-height:1}
+#rr-count b{font:800 min(60vw,50vh) Callisto,Poppins,system-ui,sans-serif;color:#F68842;line-height:1}
 .rr-quick{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:22px}.rr-quick .lab{font-size:13px;letter-spacing:.12em;color:#BDD8EE;font-weight:700;margin-right:4px}`;
     document.head.appendChild(css);
     dock = document.createElement('div'); dock.id = 'rr-dock'; document.body.appendChild(dock);

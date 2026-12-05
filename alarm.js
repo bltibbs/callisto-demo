@@ -7,7 +7,7 @@
 const CallistoAlarm = (() => {
   let root = null, curId = null, state = '', ac = null, sirenT = 0, bigT = 0, endT = 0;
   const CSS = `
-#cal-alarm{position:fixed;inset:0;z-index:9000;pointer-events:none;display:none;font-family:Orbitron,Poppins,system-ui,'Segoe UI',sans-serif}
+#cal-alarm{position:fixed;inset:0;z-index:9000;pointer-events:none;display:none;font-family:Callisto,Poppins,system-ui,'Segoe UI',sans-serif}
 #cal-alarm.on,#cal-alarm.clear{display:block}
 #cal-alarm .frame{position:absolute;inset:0;box-shadow:inset 0 0 150px 40px rgba(255,40,30,.75);animation:calpulse 1.1s ease-in-out infinite}
 #cal-alarm .bar{position:absolute;left:0;right:0;height:54px;overflow:hidden;color:#fff;font-weight:800;font-size:26px;letter-spacing:.14em;line-height:54px;white-space:nowrap;
