@@ -2,7 +2,7 @@
    CALLISTO ONE · ROOM RADIO
    The radio and emergency jobs built into the ship cockpit (bedroom) and the
    rover bay (backyard dome), so each room needs only one screen.
-     - Hold Y on the controller (or T on a keyboard) to talk to Mission Control.
+     - Hold the TALK button on the joystick to talk to Mission Control.
      - Messages from Mission Control chime and play by themselves.
      - Quick replies and the colony's daily diary are on the crew's journey screen.
      - During an emergency, this room's jobs pop up and the flight waits until they are done.
@@ -12,7 +12,7 @@
 const RoomRadio = (() => {
   let room = null, mc = null, skew = 0, dock, jobs, flash, count, seen = null, playId = 0, held = false, diary = false, firstMc = true;
   let kbFire = false;
-  const hasPad = () => { try { return !!(typeof pad === 'function' && pad()); } catch (e) { return false; } };
+  const hasPad = () => true;      // every instruction is worded for the joystick: the rooms have no keyboards for players (Brian, 2026-12-04). The keyboard keys still work for testing.
   const fireName = () => hasPad() ? 'the FIRE button on the joystick' : 'the SPACE bar on the keyboard';
   const forKeys = t => hasPad() ? t : String(t).replace(/the FIRE button on the joystick/g, 'the SPACE bar on the keyboard').replace(/hold fire/gi, 'hold the space bar');
   let jobAt = 0, jobFirst = false, tipN = 0, listening = false;
@@ -95,7 +95,7 @@ const RoomRadio = (() => {
       u.voice = v.find(x => /Google US English|Samantha|Aria|Jenny|Zira/i.test(x.name)) || v[0] || null; u.rate = 1; u.pitch = 1.05; speechSynthesis.speak(u); } catch (e) {}
   }
   const talkHow = () => hasPad() ? 'hold ' + talkBtn() + ' on the joystick while you talk' : 'hold the T key on the keyboard while you talk';
-  /* hints: the server raises a job's hint level when it has sat too long or HINT is asked for (the H key, or the HINT button).
+  /* hints: the server raises a job's hint level when it has sat too long or HINT is asked for (the HINT button; the H key also works for testing).
      1 = said again in plainer words, 2 = the answer is shown, 3 = the computer does it. */
   let hintSeen = {};
   function askHint() { ping(660); fetch('/api/hint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).catch(() => {}); }
@@ -167,7 +167,7 @@ const RoomRadio = (() => {
   function menuHtml() {
     return '<div class="rr-quick"><span class="lab">RADIO TO MISSION CONTROL</span>' + QUICK().map((t, i) => '<button class="b" data-rr-q="' + i + '">' + t + '</button>').join('') +
       (room === 'colony' ? '<button class="b" data-rr-diary>' + (diary ? '■ Stop and send the diary' : '● Record the daily diary') + '</button>' : '') + '</div>' +
-      '<p style="color:var(--sky);font-size:14px;margin:6px 0 0">Hold <kbd>' + talkBtn() + '</kbd> on the joystick (or <kbd>T</kbd>) to talk.' + (room === 'colony' ? ' Earth is far away: messages take 2 minutes.' : '') + '</p>';
+      '<p style="color:var(--sky);font-size:14px;margin:6px 0 0">Hold <kbd>' + talkBtn() + '</kbd> on the joystick to talk.' + (room === 'colony' ? ' Earth is far away: messages take 2 minutes.' : '') + '</p>';
   }
   function bind(root) { root.querySelectorAll('[data-rr-q]').forEach(b => b.onclick = () => quick(+b.dataset.rrQ)); const d = root.querySelector('[data-rr-diary]'); if (d) d.onclick = toggleDiary; }
   function say(t) { lastHeard = { t, sys: true }; heardAt = Date.now(); draw(); }

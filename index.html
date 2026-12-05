@@ -307,8 +307,15 @@ const sfx={
 /* ---------- voice: recorded files when present, built-in speech otherwise ---------- */
 /* a line can name a control with {action} etc.; it is filled in from this joystick's setup, e.g. "the spacebar or button 4" */
 const KEYSAY={action:'the spacebar',thrust:'the up arrow',retro:'the down arrow',restart:'P'};
-function lineText(id){const t=LINES[id];if(!t||t.indexOf('{')<0)return t;
-  return t.replace(/\{(\w+)\}/g,(m,k)=>{const p=pad()||PM.custom?padName(k).replace(/ \(.*?\)/g,''):'';return (KEYSAY[k]||k)+(p?' or '+(/^button/i.test(p)?'':'the ')+p.toLowerCase():'')})}
+/* In the house every spoken instruction names the joystick only (the rooms have no keyboards for players). The public demo is
+   mostly played on keyboards, so there the lines keep their keyboard wording. */
+const DEMO_LINES={how_to_fly:'Here is how to fly, on the keyboard or the joystick. Take a look, then press next.',
+  h_side:'Your side thrusters are switched on now. Press Q or E, or the shoulder buttons, to slide left and right. They were off on the way up. Now dock under the green port.',
+  r_deadend:'Dead end! Back up with the down arrow, turn around, and find another way.'};
+function lineText(id){const t=(DEMO&&DEMO_LINES[id])||LINES[id];if(!t||t.indexOf('{')<0)return t;
+  return t.replace(/\{(\w+)\}/g,(m,k)=>{
+    if(!DEMO){let p='';try{p=padName(k).replace(/ \(.*?\)/g,'')}catch(e){}return p?(/^button/i.test(p)?'':'the ')+p.toLowerCase():(KEYSAY[k]||k)}
+    const p=pad()||PM.custom?padName(k).replace(/ \(.*?\)/g,''):'';return (KEYSAY[k]||k)+(p?' or '+(/^button/i.test(p)?'':'the ')+p.toLowerCase():'')})}
 /* goodnight mode: a page that has just loaded does not yet know whether the house is asleep (a reload at checkout time, or the
    watchdog restarting the browser at night). Nothing is spoken until the server has said so; if it never answers, the last known state decides. */
 let sleepKnown=!ONLINE,sleepHint=false,voiceHeld=null;try{sleepHint=ONLINE&&localStorage.getItem('callistoAsleep')==='1'}catch(e){}
@@ -316,34 +323,73 @@ function sleepIs(v){sleepHint=!!v;try{localStorage.setItem('callistoAsleep',v?'1
   if(!sleepKnown){sleepKnown=true;const h=voiceHeld;voiceHeld=null;if(h&&!sleepHint)Voice.play(h[0],h[1])}}
 if(!sleepKnown)setTimeout(()=>{if(!sleepKnown)sleepIs(sleepHint)},4000);
 const HINT_CAP={l_good:2};      // spoken at most this many times in one flight (testers found the 'keep tilting' line repeated too much)
+if(window.speechSynthesis)try{speechSynthesis.addEventListener('voiceschanged',()=>{try{Voice.picked=undefined}catch(e){}})}catch(e){}
+const sayUrl=t=>'/api/say?t='+encodeURIComponent(t);
 const Voice={files:null,cur:null,queue:[],last:{},lastT:-99,picked:undefined,
   init(){
-    if(!ONLINE)return;
-    fetch('voice/manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(m)this.files=new Set(Array.isArray(m)?m:m.ids||[])}).catch(()=>{});
+    // The public demo has no server to make speech, so it ships ready-made recordings: voice/manifest.json lists each line's id
+    // and the exact words that were recorded. A line whose wording has changed since is read by the browser's voice instead.
+    if(!DEMO)return;
+    fetch('voice/manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(m&&m.lines){this.files=new Map(Object.entries(m.lines));this.ext=m.ext||'mp3'}}).catch(()=>{});
   },
   pick(){
     if(this.picked!==undefined)return this.picked;
     const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[];if(!vs.length)return null;
     const en=vs.filter(v=>/^en/i.test(v.lang)),pref=['Ava','Allison','Samantha','Zoe','Evan','Google US English','Daniel','Karen','Moira','Alex'];
     const named=n=>en.find(v=>v.name.indexOf(n)===0&&/Premium/.test(v.name))||en.find(v=>v.name.indexOf(n)===0&&/Enhanced/.test(v.name))||en.find(v=>v.name.indexOf(n)===0);
-    let best=null;for(const n of pref){best=named(n);if(best)break}   // never fall back to the joke voices (Bells, Bad News…)
-    this.picked=best||en.find(v=>/Premium|Enhanced/.test(v.name))||null;
-    return this.picked;
+    // On the house PCs (Edge on Windows) the good voices are Microsoft's "Online (Natural)" ones; the built-in David is robotic. A natural male first.
+    const nat=en.filter(v=>/Online \(Natural\)/.test(v.name)&&/en-US/i.test(v.lang));
+    let best=null;for(const n of ['Andrew','Guy','Christopher','Eric','Brian','Roger','Steffan']){best=nat.find(v=>v.name.indexOf('Microsoft '+n)===0&&!/Multilingual/.test(v.name))||nat.find(v=>v.name.indexOf('Microsoft '+n)===0);if(best)break}
+    if(best){this.picked=best;if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:best.name+' (of '+vs.length+' voices)'})}).catch(()=>{})}catch(e){}return best}
+    for(const n of pref){best=named(n);if(best)break}   // never fall back to the joke voices (Bells, Bad News…)
+    // Edge hands over its built-in voices first and the natural online ones a moment later, so only a good find is remembered;
+    // until then each line asks again (and the list changing clears the choice, see below).
+    best=best||en.find(v=>/Premium|Enhanced/.test(v.name))||null;
+    if(best)this.picked=best;
+    return best;
   },
   play(id,done){
     if(!sleepKnown){voiceHeld=[id,done];return}if(sleepHint)return;      // asleep: say nothing
     const text=lineText(id),end=()=>{if(done)done()};
     if(!text||save.muted||SPECTATOR||!inUse())return end();
-    if(this.files&&this.files.has(id)&&text===LINES[id]){
+    if(this.files&&this.files.get(id)===text){
       if(this.cur&&this.cur.pause)try{this.cur.pause()}catch(e){}
-      const a=new Audio('voice/'+id+'.mp3');this.cur=a;
-      const fin=()=>{if(this.cur===a){this.cur=null;end()}};a.onended=fin;a.onerror=fin;a.play().catch(fin);return;
+      try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
+      const a=new Audio('voice/'+id+'.'+this.ext);this.cur=a;
+      const fin=()=>{if(this.cur===a){this.cur=null;end()}};
+      const bad=()=>{if(this.cur!==a)return;this.cur=null;this.speak(text,end)};      // the file would not play: the browser's voice says it
+      a.onended=fin;a.onerror=bad;a.play().catch(bad);return;
     }
+    /* In the house the server makes each line with its own natural voice (no internet needed) and this screen plays the sound file.
+       If the file does not come or does not start within 4 seconds, the browser's own voice says the line, and the server voice is
+       left alone for 2 minutes. */
+    if(ONLINE&&Date.now()>(this.ttsOff||0)){
+      if(this.cur&&this.cur.pause)try{this.cur.pause()}catch(e){}
+      try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
+      const a=new Audio(sayUrl(text));this.cur=a;let k=0;
+      const fin=()=>{clearTimeout(k);if(this.cur===a){this.cur=null;end()}};
+      const bad=()=>{clearTimeout(k);if(this.cur!==a)return;try{a.pause()}catch(e){}this.ttsOff=Date.now()+120000;this.cur=null;this.speak(text,end)};
+      a.onended=fin;a.onerror=bad;a.onplaying=()=>clearTimeout(k);k=setTimeout(bad,4000);a.play().catch(bad);return;
+    }
+    this.speak(text,end);
+  },
+  speak(text,end){      // the browser's own voice
     if(!window.speechSynthesis)return end();
-    try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
-    const u=new SpeechSynthesisUtterance(text);const v=this.pick();if(v)u.voice=v;u.rate=1;u.pitch=1.05;this.cur=u;
-    const fin=()=>{if(this.cur===u){this.cur=null;end()}};u.onend=fin;u.onerror=fin;
-    try{speechSynthesis.speak(u)}catch(e){fin()}
+    /* The natural online voices fail ("synthesis-failed") when a line is started in the same instant an older one is cancelled,
+       so after a cancel there is a short wait. A failed natural line is tried once more; only then the PC's built-in voice says it. */
+    let busy=false;try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();busy=true}}catch(e){}
+    const tok={};this.cur=tok;
+    const fin=()=>{if(this.cur===tok){this.cur=null;end()}};
+    const note=w=>{if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:w})}).catch(()=>{})}catch(x){}};
+    // n=0: the natural voice if it is working; n=1: the PC's built-in voice. After a natural-voice failure the built-in voice is used
+    // straight away for 10 minutes (a failure takes seconds to show, and a silent ship is worse than a robotic one), then natural is tried again.
+    const go=n=>{if(this.cur!==tok)return;const u=new SpeechSynthesisUtterance(text);let v=this.pick();if(v&&!v.localService&&(n||Date.now()<(this.natOff||0)))v=null;if(v)u.voice=v;u.rate=1;u.pitch=v&&!v.localService?1:1.05;
+      u.onend=fin;
+      u.onerror=e=>{if(this.cur!==tok)return;const why=(e&&e.error)||'?';
+        if(!n&&v&&!v.localService&&!/interrupted|canceled/.test(why)){this.natOff=Date.now()+600000;note('natural voice failed ('+why+'): built-in voice for 10 minutes');setTimeout(()=>go(1),60);return}
+        fin()};
+      try{speechSynthesis.speak(u)}catch(e){fin()}};
+    if(busy)setTimeout(()=>go(0),250);else go(0);
   },
   stop(){this.queue=[];this.curHint=null;const c=this.cur;this.cur=null;if(c&&c.pause)try{c.pause()}catch(e){}if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}},
   story(ids){this.stop();this.queue=ids.filter(Boolean);this.next()},
@@ -360,6 +406,10 @@ const Voice={files:null,cur:null,queue:[],last:{},lastT:-99,picked:undefined,
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{Voice.picked=undefined};
 addEventListener('blur',()=>{Voice.stop();setThrust(0)});document.addEventListener('visibilitychange',()=>{if(document.hidden){Voice.stop();setThrust(0)}});
 Voice.init();
+/* Fetch every standard line once, in the background, so the server has made it and this browser has kept it before it is needed.
+   One at a time, starting 20 seconds after the screen opens; it stops at the first failure (no speech program on this server). */
+if(ONLINE&&(REAL||EMBED))setTimeout(async()=>{for(const id of Object.keys(LINES)){let t='';try{t=lineText(id)}catch(e){}if(!t||/[{}]/.test(t))continue;
+  try{const r=await fetch(sayUrl(t),{headers:{'X-Warm':'1'}});if(!r.ok)return;await r.arrayBuffer()}catch(e){return}await new Promise(r=>setTimeout(r,400))}},20000);
 
 /* ---------- input ---------- */
 const keys=new Set(),touch={};let actionEdge=false,lastActive=performance.now();
@@ -1858,7 +1908,7 @@ function setScreen(html,st,focusSel){
   if(el)navFocus(el);
 }
 const on=(sel,fn)=>ui.querySelectorAll(sel).forEach(b=>b.addEventListener('click',e=>{sfx.click();fn(b,e)}));
-const footer=()=>'<div class="foot"><span>More adventure stays at <b>'+SITE+'</b></span><span id="linkstat"></span><span>Joystick, keyboard or touch · M = sound</span></div>';
+const footer=()=>'<div class="foot"><span>More adventure stays at <b>'+SITE+'</b></span><span id="linkstat"></span><span>'+(DEMO?'Joystick, keyboard or touch · M = sound':'Move the stick to choose · press FIRE to select')+'</span></div>';
 const rankLabel=r=>League.LABEL[r]||r;
 
 /* --- 1. who is flying? --- */
@@ -1926,7 +1976,7 @@ async function showCrew(intro){
   }
   player=null;
   setScreen('<div class="panel"><div class="brand">'+emblem()+'<div><h1>'+UNIT+'</h1><p>Galactic Space Flight School · Mission Control</p></div></div>'+
-    '<div class="step">Who is flying today?</div><div class="grid crew" id="crewlist"><button class="card new" data-new data-default><b>+ New crew member</b><span>Spell your name to join</span></button></div>'+
+    '<div class="step">Who is flying today?</div><div class="grid crew" id="crewlist"><button class="card new" data-new data-default><b>+ New crew member</b><span>Spell your name with the stick</span></button></div>'+
     '<div class="btns"><button class="b" data-boards>Leaderboards</button></div>'+footer()+'</div>','crew');
   linkStatus();
   on('[data-new]',()=>showName());on('[data-boards]',()=>showBoards(TRAIN[0],'crew'));
@@ -2129,8 +2179,10 @@ function showBrief(id,step){
     body='<h2>Choose your rocket</h2><div class="rockets">'+Object.values(ROCKETS).map(r=>'<button class="rk'+(save.rocket===r.id?' on':'')+'" data-rk="'+r.id+'"><canvas width="112" height="208"></canvas><b>'+r.name+'</b><i>'+r.org+'</i></button>').join('')+'</div>'}
   else if(what==='controls'){say='how_to_fly';
     const rows=pick(m.keys,T).map(k=>[k[1],k[0],padKeyLabel(k[0])]).concat(PM.hat&&PM.hat.up&&(id==='dock'||id==='home')?[['Gentle nudge up and down (when docking)','—','Hat up and down']]:[],PM.hat&&PM.hat.up&&id==='walk'?[['Jetpack, the easy way','—','Hat in any direction']]:[]).concat([['Start the mission over','P',padName('restart')]],REAL?[['Talk to Mission Control','T (hold)',padName('talk')+' (hold)']]:[]);
-    body='<h2>How to fly</h2><div class="ctl"><span class="h">To do this</span><span class="h">Keyboard</span><span class="h">Joystick</span>'+
-      rows.map(r=>'<span>'+r[0]+'</span><span>'+r[1].split(' ').map(x=>x==='or'||x==='(hold)'?' '+x+' ':'<kbd>'+x+'</kbd>').join('')+'</span><span class="jp">'+stickIcon(r[2])+'<span>'+r[2]+'</span></span>').join('')+'</div>'}
+    body=DEMO?'<h2>How to fly</h2><div class="ctl"><span class="h">To do this</span><span class="h">Keyboard</span><span class="h">Joystick</span>'+      // the public demo is mostly played on keyboards, so it keeps the keyboard column
+      rows.map(r=>'<span>'+r[0]+'</span><span>'+r[1].split(' ').map(x=>x==='or'||x==='(hold)'?' '+x+' ':'<kbd>'+x+'</kbd>').join('')+'</span><span class="jp">'+stickIcon(r[2])+'<span>'+r[2]+'</span></span>').join('')+'</div>'
+      :'<h2>How to fly</h2><div class="ctl" style="grid-template-columns:1fr 1fr"><span class="h">To do this</span><span class="h">On the joystick</span>'+      // in the house: joystick only, the rooms have no keyboards for players
+      rows.map(r=>'<span>'+r[0]+'</span><span class="jp">'+stickIcon(r[2])+'<span>'+r[2]+'</span></span>').join('')+'</div>'}
   else{say=briefId;      // the story of this mission is spoken; the screen only lists what to do
     body='<h2>'+m.name+'</h2><ul class="goal">'+pick(m.goal,T).map(g=>'<li>'+g+'</li>').join('')+'</ul>'+
       '<p style="color:var(--sky);margin:6px 0 0">'+(id==='rover'?'Driving':'Flying')+' as <b style="color:var(--cream)">'+T.label+'</b>'+(id==='launch'?' · rocket: <b style="color:var(--cream)">'+(ROCKETS[save.rocket]||ROCKETS.starship).name+'</b>':'')+'</p>'}
@@ -2261,6 +2313,12 @@ const link={ok:false,stations:{},busy:false,chan:null,
         if(k==='mc'){lastMcMsg=o;cleared=false}
         if(k==='stations'){link.stations=o;linkStatus()}fn(k,o)})};
     open();
+    /* The stream can go quiet on a weak or power-saving Wi-Fi link even though the server is sending (seen on the cockpit PC: 13 to 19 second gaps).
+       So when no update has arrived for 2.5 seconds, this asks the server directly once a second until the stream is flowing again.
+       A request from this side also wakes the Wi-Fi up, and an emergency then shows within about 3 seconds, not half a minute. */
+    if(REAL){let asking=false,mcHeard=Date.now(),polled=0;const fn0=fn;fn=(k,o)=>{if(k==='mc')mcHeard=Date.now();fn0(k,o)};
+      setInterval(()=>{if(asking||Date.now()-mcHeard<2500)return;asking=true;
+        fetch('/api/mc',{cache:'no-store'}).then(r=>r.json()).then(o=>{lastMcMsg=o;cleared=false;polled++;link.polled=polled;fn0('mc',o)},()=>{}).then(()=>{asking=false})},1000)}
     if(REAL)setInterval(()=>{if(Date.now()-heard<12000)return;      // the cockpit hears from the server every second, so 12 quiet seconds means the line is dead
       link.ok=false;linkStatus();
       if(lastMcMsg&&!cleared&&(lastMcMsg.event||lastMcMsg.alert||lastMcMsg.countdown)){cleared=true;fn('mc',Object.assign({},lastMcMsg,{event:null,alert:false,countdown:0}))}
@@ -2545,6 +2603,17 @@ requestAnimationFrame(frame);
 addEventListener('keydown',ping,true);addEventListener('pointerdown',ping,true);
 setInterval(()=>{let g=null;try{g=Array.from(navigator.getGamepads()).find(x=>x&&x.connected)}catch(e){}if(!g)return;
 let hit=g.buttons.some(b=>b&&b.pressed);g.axes.forEach((v,i)=>{if(ax[i]!=null&&Math.abs(v-ax[i])>.15)hit=true;ax[i]=v});if(hit)ping()},250)})();
+function Store_link_polled(){try{return link.polled||0}catch(e){return 0}}
+/* health notes from the cockpit (and the dome): every 30 seconds this screen tells the server how it is doing, so lag can be traced.
+   worst freeze = the longest the picture stood still; link gap = the longest wait between two updates from the server (normally 1 second). */
+if(REAL&&ONLINE)(function(){let lt=[],gap=0,link=0,last=performance.now(),fr=0;
+  try{new PerformanceObserver(l=>{for(const e of l.getEntries())lt.push(Math.round(e.duration))}).observe({entryTypes:['longtask']})}catch(e){}
+  const f=t=>{if(document.visibilityState==='visible')gap=Math.max(gap,t-last);last=t;fr++;requestAnimationFrame(f)};requestAnimationFrame(f);
+  setInterval(()=>{try{if(lastMcAt)link=Math.max(link,Date.now()-lastMcAt)}catch(e){}},250);
+  setInterval(()=>{try{const heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):-1,up=Math.round(performance.now()/60000);
+    const pn=Store_link_polled(),asked=pn-(window.__lp||0);window.__lp=pn;
+    fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:REAL+'-diag',clip:'up'+up+'m heap'+heap+'MB',what:'worst freeze '+Math.round(gap)+'ms, link gap '+link+'ms, asked '+asked+'x, frames/s '+Math.round(fr/30)+', long tasks '+lt.length+(lt.length?' max '+Math.max(...lt)+'ms':'')+' state='+state+(typeof mission!=='undefined'&&mission&&state==='play'?' '+mission.id:'')+(lastMc&&lastMc.event?' EVENT':'')})}).catch(()=>{})}catch(e){}
+    lt=[];gap=0;link=0;fr=0},30000)})();
 </script>
 </body>
 </html>
