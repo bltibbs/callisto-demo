@@ -85,7 +85,7 @@ const Radio = (() => {
   let outCtx = null;
   function play(file, whenDone) {
     stop();
-    const note = t => { try { fetch('/api/clog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: location.pathname, clip: file, what: t }) }).catch(() => {}); } catch (e) {} };
+    const note = t => { try { fetch('/api/clog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: location.pathname, clip: file, what: t }) }).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(() => {}); } catch (e) {} };
     const me = player = { pause() { try { if (this.src) this.src.stop(); } catch (e) {} try { if (this.el) this.el.pause(); } catch (e) {} } };
     const end = () => { if (player === me) player = null; if (whenDone) { const f = whenDone; whenDone = null; f(); } };
     const plain = why => { if (player !== me) return; note('web audio failed (' + why + '), using the plain player');

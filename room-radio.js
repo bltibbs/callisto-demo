@@ -24,7 +24,7 @@ const RoomRadio = (() => {
   const CABLE = [['ORANGE', '#F68842'], ['BLUE', '#BDD8EE'], ['YELLOW', '#C8B83E']];
   const who = () => (typeof player !== 'undefined' && player ? player.name : '');
   const ping = (a, b, c) => { try { beep(a, .12, 'sine', .12); if (b) beep(b, .12, 'sine', .12, .14); if (c) beep(c, .2, 'sine', .12, .28); } catch (e) {} };
-  const here = () => { if (Date.now() - hereT > 60000) { hereT = Date.now(); fetch('/api/here', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).catch(() => {}); } };
+  const here = () => { if (Date.now() - hereT > 60000) { hereT = Date.now(); fetch('/api/here', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(() => {}); } };
 
   function init(r) {
     room = r;
@@ -98,7 +98,7 @@ const RoomRadio = (() => {
   /* hints: the server raises a job's hint level when it has sat too long or HINT is asked for (the HINT button; the H key also works for testing).
      1 = said again in plainer words, 2 = the answer is shown, 3 = the computer does it. */
   let hintSeen = {};
-  function askHint() { ping(660); fetch('/api/hint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).catch(() => {}); }
+  function askHint() { ping(660); fetch('/api/hint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room }) }).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(() => {}); }
   function hintText(x) {
     const pick = hasPad() ? 'Move the stick to a button and press fire.' : 'Use the arrow keys to pick a button and press the space bar.';
     if (x.kind === 'hold') return hasPad() ? 'Point the stick at the big button, then hold the fire button down until the bar is full. Do not let go early.' : 'Hold the space bar down until the bar is full. Do not let go early.';
@@ -239,7 +239,7 @@ const RoomRadio = (() => {
     const tm = document.getElementById('rr-tm'); if (tm) tm.textContent = e.state === 'active' ? mmss(e.endsAt - now()) : '';
   }
   function taskDone(t) { t.done = true; ping(784, 1175); evSig = ''; if (myJobs().some(x => !x.done)) jobAt = Date.now() + 900; else speak('Job done. Good work.');
-    fetch('/api/task', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, id: t.id }) }).catch(() => {}); drawJobs(); }
+    fetch('/api/task', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, id: t.id }) }).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(() => {}); drawJobs(); }
   function jobClick(e) {
     if (!mc || !mc.event || mc.event.state !== 'active') return;
     if (e.target.closest('[data-hint]')) { askHint(); return; }

@@ -340,7 +340,7 @@ const Voice={files:null,cur:null,queue:[],last:{},lastT:-99,picked:undefined,
     // On the house PCs (Edge on Windows) the good voices are Microsoft's "Online (Natural)" ones; the built-in David is robotic. A natural male first.
     const nat=en.filter(v=>/Online \(Natural\)/.test(v.name)&&/en-US/i.test(v.lang));
     let best=null;for(const n of ['Andrew','Guy','Christopher','Eric','Brian','Roger','Steffan']){best=nat.find(v=>v.name.indexOf('Microsoft '+n)===0&&!/Multilingual/.test(v.name))||nat.find(v=>v.name.indexOf('Microsoft '+n)===0);if(best)break}
-    if(best){this.picked=best;if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:best.name+' (of '+vs.length+' voices)'})}).catch(()=>{})}catch(e){}return best}
+    if(best){this.picked=best;if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:best.name+' (of '+vs.length+' voices)'})}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}return best}
     for(const n of pref){best=named(n);if(best)break}   // never fall back to the joke voices (Bells, Bad News…)
     // Edge hands over its built-in voices first and the natural online ones a moment later, so only a good find is remembered;
     // until then each line asks again (and the list changing clears the choice, see below).
@@ -380,7 +380,7 @@ const Voice={files:null,cur:null,queue:[],last:{},lastT:-99,picked:undefined,
     let busy=false;try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();busy=true}}catch(e){}
     const tok={};this.cur=tok;
     const fin=()=>{if(this.cur===tok){this.cur=null;end()}};
-    const note=w=>{if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:w})}).catch(()=>{})}catch(x){}};
+    const note=w=>{if(REAL||EMBED)try{fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:'voice',clip:REAL||'school',what:w})}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})}catch(x){}};
     // n=0: the natural voice if it is working; n=1: the PC's built-in voice. After a natural-voice failure the built-in voice is used
     // straight away for 10 minutes (a failure takes seconds to show, and a silent ship is worse than a robotic one), then natural is tried again.
     const go=n=>{if(this.cur!==tok)return;const u=new SpeechSynthesisUtterance(text);let v=this.pick();if(v&&!v.localService&&(n||Date.now()<(this.natOff||0)))v=null;if(v)u.voice=v;u.rate=1;u.pitch=v&&!v.localService?1:1.05;
@@ -421,7 +421,7 @@ let gpPrev={};
 const PADDEF={thrust:[0,7],retro:[1,6],action:[2],left:[4],right:[5],talk:[3],restart:[9],ax:0,ay:1,sx:1,sy:1,custom:false};
 let PM=PADDEF;try{const m=JSON.parse(localStorage.getItem('padmap'));if(m&&m.custom)PM=Object.assign({},PADDEF,m)}catch(e){}
 /* The joystick setup is kept on the mission server too, so it is done once for the house, not once per screen or browser. */
-const padPush=m=>{if(ONLINE)fetch('/api/padmap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m||{})}).catch(()=>{})};
+const padPush=m=>{if(ONLINE)fetch('/api/padmap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m||{})}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})};
 if(ONLINE)fetch('/api/padmap',{cache:'no-store'}).then(r=>r.json()).then(m=>{
   if(m&&m.custom){PM=Object.assign({},PADDEF,m);try{localStorage.setItem('padmap',JSON.stringify(m))}catch(e){}}
   else if(PM.custom){const o={};for(const k in PADDEF)o[k]=PM[k];o.hat=PM.hat||{};padPush(o)}      // this screen was set up before the server kept it: share it
@@ -2289,13 +2289,17 @@ async function showBoards(id,from){
 
 /* ---------- link to the mission server (ship window; colony and comms later) ---------- */
 let runId=0,sendT=0;
+/* Every answer from the server has to be read or thrown away. An answer that is simply ignored keeps its transfer buffer (about 2 MB of
+   reserved memory in Edge on Windows) until the browser tidies up, and this page posts to the server at least once a second, all day:
+   on the house PCs that reserved memory grew by more than 100 MB a minute until Windows ran out ("a new guard page for the stack cannot be created"). */
+const drop=r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}};
 const link={ok:false,stations:{},busy:false,chan:null,
   send(kind,obj){
     if(SPECTATOR)return;
     if(!ONLINE){if(this.chan)try{this.chan.postMessage({kind,obj})}catch(e){}return}
     if(kind==='sim'||kind==='real'){if(this.busy)return;this.busy=true}
     fetch('/api/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)})
-      .then(()=>{link.ok=true},()=>{link.ok=false}).then(()=>{if(kind==='sim'||kind==='real')link.busy=false});
+      .then(r=>{link.ok=true;drop(r)},()=>{link.ok=false}).then(()=>{if(kind==='sim'||kind==='real')link.busy=false});
   },
   listen(fn){
     if(!ONLINE){if(this.chan)this.chan.onmessage=e=>fn(e.data.kind,e.data.obj);return}
@@ -2340,7 +2344,7 @@ function setAsleep(v){
   if(v){try{Voice.stop()}catch(e){}try{setThrust(0)}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{Radio.stop()}catch(e){}try{AC&&AC.suspend()}catch(e){}}
   else{try{AC&&AC.resume()}catch(e){}}
 }
-const wakeUp=()=>{try{fetch('/api/director',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({act:'sleep',v:false})}).catch(()=>{})}catch(e){}};
+const wakeUp=()=>{try{fetch('/api/director',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({act:'sleep',v:false})}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 addEventListener('keydown',e=>{if(asleep){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)wakeUp()}},true);
 addEventListener('pointerdown',e=>{if(asleep){e.preventDefault();e.stopImmediatePropagation();wakeUp()}},true);
 setInterval(()=>{if(!asleep){sleepPad=true;return}try{if(Voice.cur||(Voice.queue&&Voice.queue.length))Voice.stop();if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}const g=pad(),any=!!g&&g.buttons.some(b=>b&&b.pressed);if(any&&!sleepPad)wakeUp();sleepPad=any},150);
@@ -2599,7 +2603,7 @@ if(SPECTATOR){state='spectate';ui.classList.add('hidden');document.title='Callis
 else showCrew();
 requestAnimationFrame(frame);
 /* tells the server a player is really here (a key, the mouse, a joystick button or the stick moving), so the game can pause itself when nobody is */
-(function(){let last=0;const ax=[];const ping=()=>{if(!ONLINE)return;const n=Date.now();if(n-last<15000)return;last=n;try{fetch('/api/touch'+(EMBED?'?mc=1':''),{method:'POST',keepalive:true}).catch(()=>{})}catch(e){}};
+(function(){let last=0;const ax=[];const ping=()=>{if(!ONLINE)return;const n=Date.now();if(n-last<15000)return;last=n;try{fetch('/api/touch'+(EMBED?'?mc=1':''),{method:'POST',keepalive:true}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}};
 addEventListener('keydown',ping,true);addEventListener('pointerdown',ping,true);
 setInterval(()=>{let g=null;try{g=Array.from(navigator.getGamepads()).find(x=>x&&x.connected)}catch(e){}if(!g)return;
 let hit=g.buttons.some(b=>b&&b.pressed);g.axes.forEach((v,i)=>{if(ax[i]!=null&&Math.abs(v-ax[i])>.15)hit=true;ax[i]=v});if(hit)ping()},250)})();
@@ -2612,7 +2616,7 @@ if(REAL&&ONLINE)(function(){let lt=[],gap=0,link=0,last=performance.now(),fr=0;
   setInterval(()=>{try{if(lastMcAt)link=Math.max(link,Date.now()-lastMcAt)}catch(e){}},250);
   setInterval(()=>{try{const heap=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):-1,up=Math.round(performance.now()/60000);
     const pn=Store_link_polled(),asked=pn-(window.__lp||0);window.__lp=pn;
-    fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:REAL+'-diag',clip:'up'+up+'m heap'+heap+'MB',what:'worst freeze '+Math.round(gap)+'ms, link gap '+link+'ms, asked '+asked+'x, frames/s '+Math.round(fr/30)+', long tasks '+lt.length+(lt.length?' max '+Math.max(...lt)+'ms':'')+' state='+state+(typeof mission!=='undefined'&&mission&&state==='play'?' '+mission.id:'')+(lastMc&&lastMc.event?' EVENT':'')})}).catch(()=>{})}catch(e){}
+    fetch('/api/clog',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({page:REAL+'-diag',clip:'up'+up+'m heap'+heap+'MB',what:'worst freeze '+Math.round(gap)+'ms, link gap '+link+'ms, asked '+asked+'x, frames/s '+Math.round(fr/30)+', long tasks '+lt.length+(lt.length?' max '+Math.max(...lt)+'ms':'')+' state='+state+(typeof mission!=='undefined'&&mission&&state==='play'?' '+mission.id:'')+(lastMc&&lastMc.event?' EVENT':'')})}).then(r=>{try{if(r&&r.body)r.body.cancel().catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}
     lt=[];gap=0;link=0;fr=0},30000)})();
 </script>
 </body>
