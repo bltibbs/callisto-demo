@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Callisto One — Galactic Space Flight School</title>
 <style>
+@font-face{font-family:Orbitron;src:url(fonts/orbitron.woff2) format('woff2');font-weight:400 900;font-display:swap;size-adjust:86%}
 :root{
   --blue:#3658A8; --orange:#F68842; --cream:#F7F4D1; --rasp:#8D182D;
   --sky:#BDD8EE; --chart:#C8B83E; --blush:#F9B7B8; --space:#070b1a;
-  --head:'Cubano','Poppins',ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif;
-  --body:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --head:Orbitron,'Cubano','Poppins',ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --body:Orbitron,'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--space);color:var(--cream);font-family:var(--body);overflow:hidden;
@@ -657,7 +658,7 @@ function banner(text,alpha){
 }
 
 /* ---------- HUD ---------- */
-const FONT="Poppins,system-ui,-apple-system,'Segoe UI',sans-serif";
+const FONT="Orbitron,Poppins,system-ui,-apple-system,'Segoe UI',sans-serif";
 const BADHINT=new Set(['l_tilt_more','l_tilt_less','l_stage','l_srb_nodrop','d_brake','d_bonk_slow','d_bonk_angle','d_careful','w_slow','w_slow_hatch','w_grab_fast','w_grab_slow','w_hatch_fast','w_tether','w_empty',
   'n_fast','n_sliding','n_empty','h_high','h_low','h_fast','h_ahead','e_wait','c_low','c_early','e_deploy','c_catch','h_cutoff','r_steep','r_climb','r_side','r_crevasse','r_low','r_edge','r_rock','r_small','r_small_near','r_cliff','r_ramp','h_sink','h_rise','h_letgo','h_collide','h_match_fast','h_match_slow','h_match','d_aim','h_f_high','h_f_low','h_f_fast','h_f_ahead']);
 /* All readouts live in one column down the left side of the screen:
@@ -1798,7 +1799,7 @@ function emblem(){
     '<clipPath id="jc"><circle cx="42" cy="54" r="25"/></clipPath><g clip-path="url(#jc)"><rect x="15" y="28" width="56" height="54" fill="#F7F4D1"/>'+
     '<rect x="15" y="36" width="56" height="6" fill="#F68842"/><rect x="15" y="47" width="56" height="4" fill="#F9B7B8"/><rect x="15" y="56" width="56" height="7" fill="#F68842"/><rect x="15" y="68" width="56" height="4" fill="#8D182D"/></g>'+
     '<ellipse cx="50" cy="54" rx="40" ry="11" fill="none" stroke="#BDD8EE" stroke-width="2" transform="rotate(-20 50 54)"/>'+
-    '<circle cx="82" cy="40" r="8" fill="#BDD8EE"/><text x="82" y="44.5" text-anchor="middle" font-family="Poppins,system-ui,sans-serif" font-weight="800" font-size="12" fill="#3658A8">1</text></svg>';
+    '<circle cx="82" cy="40" r="8" fill="#BDD8EE"/><text x="82" y="44.5" text-anchor="middle" font-family="Orbitron,Poppins,system-ui,sans-serif" font-weight="800" font-size="12" fill="#3658A8">1</text></svg>';
 }
 function icon(id){
   const g={
@@ -1813,7 +1814,7 @@ function icon(id){
   return '<svg viewBox="0 0 100 100" aria-hidden="true">'+g+'</svg>';
 }
 function badgeSVG(id,tier){
-  const m=MISSIONS[id],f='font-family="Poppins,system-ui,sans-serif"';
+  const m=MISSIONS[id],f='font-family="Orbitron,Poppins,system-ui,sans-serif"';
   return '<svg viewBox="0 0 160 160" role="img" aria-label="'+m.badge+' medal"><circle cx="80" cy="80" r="77" fill="#F68842"/><circle cx="80" cy="80" r="67" fill="#0d1533" stroke="#F7F4D1" stroke-width="3"/>'+
     '<text x="80" y="34" text-anchor="middle" '+f+' font-weight="700" font-size="9.5" fill="#BDD8EE" letter-spacing="2.5">CALLISTO ONE</text>'+
     '<g transform="translate(45 36) scale(.7)">'+icon(id).replace(/<\/?svg[^>]*>/g,'')+'</g>'+

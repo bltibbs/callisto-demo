@@ -29,7 +29,7 @@ const PadView = (() => {
     g.fillStyle = '#10182f'; g.beginPath(); g.arc(x, top + nose + h * .085, w * .2, 0, TAU); g.fill();              // the cockpit window, lit from inside
     g.fillStyle = '#BDD8EE'; g.beginPath(); g.arc(x, top + nose + h * .085, w * .14, 0, TAU); g.fill();
     g.save(); g.translate(x + w * .04, base - h * .365); g.rotate(-Math.PI / 2); g.fillStyle = '#3658A8'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '800 ' + w * .29 + 'px Poppins,sans-serif'; g.fillText('CALLISTO ONE', 0, 0); g.restore();
+    g.font = '800 ' + w * .29 + 'px Orbitron,Poppins,sans-serif'; g.fillText('CALLISTO ONE', 0, 0); g.restore();
     g.fillStyle = '#2c3040'; g.beginPath(); g.moveTo(x - w * .32, base - h * .035); g.lineTo(x + w * .32, base - h * .035); g.lineTo(x + w * .44, base); g.lineTo(x - w * .44, base); g.fill();
     for (const p of PUFFS) {                                              // cold fuel venting from the side, drifting on the breeze
       const t = (time * .07 * p.s + p.p) % 1, px = x + w * .5 + t * h * .5, py = base - h * (.5 + p.y * .12) - t * h * .1 + Math.sin(t * 9 + p.p * 20) * h * .008;

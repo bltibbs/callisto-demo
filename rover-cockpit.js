@@ -173,7 +173,7 @@ const RoverCockpit = (() => {
         for (const h of [.38, .72]) { ctx.beginPath(); ctx.ellipse(x, yb - ry * h, rx * Math.sqrt(1 - h * h), rb * Math.sqrt(1 - h * h), 0, Math.PI, TAU); ctx.stroke(); }
         ctx.lineWidth = Math.max(1.5, rx * .06); ctx.beginPath(); ctx.ellipse(x, yb, rx, ry, 0, Math.PI, TAU); ctx.stroke();
         ctx.fillStyle = '#8f98ad'; ctx.fillRect(x - rx * 1.02, yb - Math.max(1, ry * .06), rx * 2.04, Math.max(2, ry * .1));      // the ring the dome sits on
-        if (rx > 26) { ctx.fillStyle = 'rgba(247,244,209,.95)'; ctx.font = '700 ' + Math.round(clamp(rx * .14, 10, 22)) + 'px Poppins,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('COLONY', x, yb + rb + clamp(rx * .2, 12, 30)); }
+        if (rx > 26) { ctx.fillStyle = 'rgba(247,244,209,.95)'; ctx.font = '700 ' + Math.round(clamp(rx * .14, 10, 22)) + 'px Orbitron,Poppins,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('COLONY', x, yb + rb + clamp(rx * .2, 12, 30)); }
       } }
     /* the colony's red beacon: the way home, if a hill is not in the way */
     const mast = w.MAST, mh = hAt(w, mast[0], mast[1]) + 2, bdx = mast[0] - s.x, bdy = mast[1] - s.y, bz = bdx * ca + bdy * sa, bside = -bdx * sa + bdy * ca;
