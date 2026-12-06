@@ -47,7 +47,7 @@
     b_home: 'Your scouting is done, and the colony has water. The transfer ship is circling overhead, ready to take you home. Lift off and follow the green marker until you reach orbit speed. Then the ship will be right ahead of you. Dock with it, just like you did at the space station.',
     b_earth_cadet: 'Wake up, crew. Earth is right below you. Your capsule will splash down in the ocean. When the light turns green, open your parachutes, then steer toward the recovery ship.',
     b_earth_pilot: 'Wake up, crew. Earth is right below you. Fly your ship down through the air and land it standing up on the launch pad.',
-    b_earth_commander: 'Wake up, crew. Earth is right below you. There are no landing legs on this booster. The launch tower will catch it with its giant arms. Fly into the green box and hold steady, and the arms will close on their own.',
+    b_earth_commander: 'Wake up, crew. Earth is right below you. There are no landing legs on this booster. The launch tower will catch it with its giant arms. Fly into the green box, hold steady, and press {action} to close the arms.',
 
     /* ---------- the story: success ---------- */
     o_launch: 'Orbit confirmed! Next stop, the supply station.',
@@ -214,9 +214,9 @@
     c_go_right: 'Tilt right and burn to drift toward the tower.',
     c_low: 'Too low! Burn to climb back up between the arms.',
     c_high: 'Come down a little to line up with the arms.',
-    c_steady: 'You are in the box. Slow down and stand up straight.',
+    c_steady: 'You are in the box. Slow down, stand up straight, then press {action} to close the arms.',
     c_catch: 'Hold it right there! The arms are closing.',
-    c_early: 'Not lined up yet! Get steady between the arms first.',
+    c_early: 'Not lined up yet! Get steady between the arms first, then press {action}.',
     t_c_ground: 'This booster has no legs. Follow the dial into the green box and let the arms catch you.',
     t_c_tower: 'Stay clear of the tower until you are lined up with the arms.'
   };

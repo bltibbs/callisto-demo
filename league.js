@@ -63,11 +63,12 @@
   function emptyDb(now) { return { v: 1, players: {}, runs: [], stay: { id: 's' + now, started: now }, stays: [] }; }
   function display(p) { return p.first + ' ' + p.initial + '.'; }
 
-  /* title: Recruit until every mission has been won at a rank; then the highest such rank */
+  /* title: Recruit until every training mission has been won at any level; then the hardest level won on any mission.
+     (Before, it was the level at which EVERY mission had been won, so a Commander win on the last mission could still say Cadet.) */
   function title(p) {
-    let best = 'recruit';
-    for (const r of RANKS)
-      if (TRAIN.every(m => p.wins[m] && RANKS.some(r2 => ri(r2) >= ri(r) && p.wins[m][r2]))) best = r;
+    if (!TRAIN.every(m => p.wins[m] && RANKS.some(r => p.wins[m][r]))) return 'recruit';
+    let best = 'cadet';
+    for (const m of ORDER) for (const r of RANKS) if (p.wins[m] && p.wins[m][r] && ri(r) > ri(best)) best = r;
     return best;
   }
   /* story order: the next mission opens once the one before it has been won at any rank */
