@@ -236,7 +236,9 @@ if(!TIERS[save.tier])save.tier='cadet';
 const cv=document.getElementById('c'),ui=document.getElementById('ui');
 let ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1,VIEWX=0;   // VIEWX nudges the view right of the readout column
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);VIEWX=SPECTATOR?0:Math.round(Math.min(140,W*.12))}
+/* The ship and dome screens run on small PCs. A very large screen (a 34-inch ultrawide has 2.4 times the dots of a normal TV) is more than
+   their graphics can redraw 60 times a second, so there the picture is drawn with about as many dots as a normal TV and stretched to fit. */
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);if(REAL)DPR=Math.min(DPR,Math.sqrt(2.2e6/Math.max(1,W*H)));cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);VIEWX=SPECTATOR?0:Math.round(Math.min(140,W*.12))}
 addEventListener('resize',resize);resize();
 const cam={x:0,y:0,z:1};let shk=0,shx=0,shy=0;
 const sx=x=>W/2+VIEWX+(x-cam.x)*cam.z+shx, sy=y=>H/2-(y-cam.y)*cam.z+shy;
@@ -2097,7 +2099,7 @@ function showStory(i,done){
 
 /* --- 4. getting ready: one decision per screen. Level, rocket, controls, then the mission. --- */
 const padKeyLabel=k=>({'↑':[padName('thrust'),'stick forward'].filter(Boolean).join(', or '),'↓':[padName('retro'),'stick back'].filter(Boolean).join(', or '),'← →':'Stick left and right','↑ ↓':'Stick forward and back',
-  'Space':padName('action'),'Q E':(PM.hat&&PM.hat.left?'Hat left and right':[padName('left'),padName('right')].filter(Boolean).join(' and '))}[k]||'');
+  'Space':padName('action'),'Q E':(PM.hat&&PM.hat.left?'Thumb switch on top: left and right':[padName('left'),padName('right')].filter(Boolean).join(' and '))}[k]||'');
 
 /* --- a side view of the flight stick (Logitech Extreme 3D Pro style) with one part lit up in orange, so nobody has to guess what "the hat" is --- */
 function stickPic(part,arrow,label,cls){
@@ -2120,12 +2122,12 @@ function stickPic(part,arrow,label,cls){
 /* which part to light up for a How to Fly row, from its joystick wording */
 function stickIcon(t){
   if(!PM.custom)return '';
-  const p=/Hat/.test(t)?'hat':/Trigger/.test(t)?'trigger':/Thumb/.test(t)?'thumb':/on top/.test(t)?'top':/on the base/.test(t)?'base':/^Stick|stick/.test(t)?'stick':'';
+  const p=/Hat|Thumb switch/.test(t)?'hat':/Trigger/.test(t)?'trigger':/Thumb/.test(t)?'thumb':/on top/.test(t)?'top':/on the base/.test(t)?'base':/^Stick|stick/.test(t)?'stick':'';
   return p?stickPic(p,'','',''):'';
 }
 /* --- joystick setup: match any stick's buttons to the game, one press at a time. Press J on the "who is flying" screen. --- */
 const PADSTEPS=[['ax','Push the stick to the RIGHT','and hold it there'],['ay','Push the stick FORWARD','and hold it there'],['thrust','FIRE THE ENGINE','squeeze the trigger, or press the button you want'],['retro','BRAKE','press the button you want'],
-  ['action','STAGE · PARACHUTE · CATCH','the “do it now” button'],['hatup','Push the HAT UP','the little cone on top of the stick. Docking jets: nudge up. No hat? Press S to skip'],['hatdown','Push the HAT DOWN','docking jets: nudge down'],['hatleft','Push the HAT LEFT','docking jets: slide left'],['hatright','Push the HAT RIGHT','docking jets: slide right'],['left','SLIDE LEFT (extra button)','optional if the hat does it: press S to skip'],['right','SLIDE RIGHT (extra button)','optional if the hat does it: press S to skip'],['talk','TALK to Mission Control','you will hold this one down to speak'],['restart','START THE MISSION OVER','pick one that is hard to press by accident']];
+  ['action','STAGE · PARACHUTE · CATCH','the “do it now” button'],['hatup','Push the THUMB SWITCH UP','the little cone on top of the stick, moved with your thumb. Docking jets: nudge up. Stick has none? Press S to skip'],['hatdown','Push the THUMB SWITCH DOWN','docking jets: nudge down'],['hatleft','Push the THUMB SWITCH LEFT','docking jets: slide left'],['hatright','Push the THUMB SWITCH RIGHT','docking jets: slide right'],['left','SLIDE LEFT (extra button)','optional if the thumb switch does it: press S to skip'],['right','SLIDE RIGHT (extra button)','optional if the thumb switch does it: press S to skip'],['talk','TALK to Mission Control','you will hold this one down to speak'],['restart','START THE MISSION OVER','pick one that is hard to press by accident']];
 let padSet=null;
 function showPadSetup(){
   Voice.stop();padSet={i:0,m:{thrust:[],retro:[],action:[],left:[],right:[],talk:[],restart:[],ax:0,ay:1,sx:1,sy:1,hat:{},custom:true},used:[],base:null,wait:true,timer:0};
@@ -2135,7 +2137,7 @@ function showPadSetup(){
   clearInterval(padSet.timer);padSet.timer=setInterval(padSetupTick,40);padSetupDraw();
 }
 const padStepPic=k=>({ax:stickPic('stick','sright','PUSH RIGHT'),ay:stickPic('stick','fwd','PUSH FORWARD'),thrust:stickPic('trigger','','TRIGGER'),retro:stickPic('thumb','','IDEA: THUMB BUTTON'),
-  action:stickPic('top','','IDEA: A TOP BUTTON'),hatup:stickPic('hat','up','THE HAT'),hatdown:stickPic('hat','down','THE HAT'),hatleft:stickPic('hat','left','THE HAT'),hatright:stickPic('hat','right','THE HAT'),
+  action:stickPic('top','','IDEA: A TOP BUTTON'),hatup:stickPic('hat','up','THUMB SWITCH'),hatdown:stickPic('hat','down','THUMB SWITCH'),hatleft:stickPic('hat','left','THUMB SWITCH'),hatright:stickPic('hat','right','THUMB SWITCH'),
   talk:stickPic('top','','IDEA: A TOP BUTTON'),restart:stickPic('base','','IDEA: A BASE BUTTON')}[k]||stickPic('',''));
 function padSetupDraw(msg){
   const el=document.getElementById('padbody');if(!el||!padSet)return;const st=PADSTEPS[padSet.i],gp=pad();
@@ -2184,10 +2186,11 @@ function showBrief(id,step){
   let body,say;
   if(what==='level'){say='pick_level';
     body='<h2>Choose your level</h2><div class="tiers">'+Object.values(TIERS).map(t=>'<button class="tier'+(save.tier===t.id?' on':'')+'" data-tier="'+t.id+'">'+t.label+'<small>'+t.ages+'</small></button>').join('')+'</div>'}
-  else if(what==='rocket'){say='pick_rocket';
+  else if(what==='rocket'){say=save.rocketPicked?'':'pick_rocket';      // said only until this pilot has chosen one; after that the rocket is already picked
+
     body='<h2>Choose your rocket</h2><div class="rockets">'+Object.values(ROCKETS).map(r=>'<button class="rk'+(save.rocket===r.id?' on':'')+'" data-rk="'+r.id+'"><canvas width="112" height="208"></canvas><b>'+r.name+'</b><i>'+r.org+'</i></button>').join('')+'</div>'}
   else if(what==='controls'){say='how_to_fly';
-    const rows=pick(m.keys,T).map(k=>[k[1],k[0],padKeyLabel(k[0])]).concat(PM.hat&&PM.hat.up&&(id==='dock'||id==='home')?[['Gentle nudge up and down (when docking)','—','Hat up and down']]:[],PM.hat&&PM.hat.up&&id==='walk'?[['Jetpack, the easy way','—','Hat in any direction']]:[]).concat([['Start the mission over','P',padName('restart')]],REAL?[['Talk to Mission Control','T (hold)',padName('talk')+' (hold)']]:[]);
+    const rows=pick(m.keys,T).map(k=>[k[1],k[0],padKeyLabel(k[0])]).concat(PM.hat&&PM.hat.up&&(id==='dock'||id==='home')?[['Gentle nudge up and down (when docking)','—','Thumb switch on top: up and down']]:[],PM.hat&&PM.hat.up&&id==='walk'?[['Jetpack, the easy way','—','Thumb switch on top: any direction']]:[]).concat([['Start the mission over','P',padName('restart')]],REAL?[['Talk to Mission Control','T (hold)',padName('talk')+' (hold)']]:[]);
     body=DEMO?'<h2>How to fly</h2><div class="ctl"><span class="h">To do this</span><span class="h">Keyboard</span><span class="h">Joystick</span>'+      // the public demo is mostly played on keyboards, so it keeps the keyboard column
       rows.map(r=>'<span>'+r[0]+'</span><span>'+r[1].split(' ').map(x=>x==='or'||x==='(hold)'?' '+x+' ':'<kbd>'+x+'</kbd>').join('')+'</span><span class="jp">'+stickIcon(r[2])+'<span>'+r[2]+'</span></span>').join('')+'</div>'
       :'<h2>How to fly</h2><div class="ctl" style="grid-template-columns:1fr 1fr"><span class="h">To do this</span><span class="h">On the joystick</span>'+      // in the house: joystick only, the rooms have no keyboards for players
@@ -2203,7 +2206,7 @@ function showBrief(id,step){
     const r=ROCKETS[b.dataset.rk],c=b.querySelector('canvas'),keep=ctx;ctx=c.getContext('2d');
     ctx.save();ctx.translate(56,104);const k=190/78;ctx.scale(k,k);ctx.translate(0,(78-r.H)/2);drawStack(r,0,null);ctx.restore();ctx=keep;
   });
-  on('[data-rk]',b=>{save.rocket=b.dataset.rk;persist();showBrief(id,step+1)});
+  on('[data-rk]',b=>{save.rocket=b.dataset.rk;save.rocketPicked=1;persist();showBrief(id,step+1)});
   Voice.story([say]);
 }
 

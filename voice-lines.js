@@ -74,7 +74,7 @@
     l_tilt_more: 'Tilt a little further over to line up with the green marker.',
     l_tilt_less: 'Too far over! Tilt back up toward the green marker.',
     l_space: 'You are in space! Now build sideways speed to stay up here.',
-    l_good: 'Nice. Keep tilting over. Orbit is all about sideways speed.',
+    l_good: 'Nice work, keep tilting over. Orbit is all about sideways speed.',
     t_l_ground: 'Keep the engine burning and follow the green marker as you tilt.',
     t_l_climb: 'Climb straight up first, then tilt over slowly.',
     t_l_tilt: 'Start tilting over sooner, so more of your push goes sideways.',
